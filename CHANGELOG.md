@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-22
+
+### Fixed
+
+- Files and other leaves are drawn only once, at their own ring, again. The
+  extension that pulled them out to the chart's rim made large files look
+  duplicated; only the virtual leaves (unaccounted, reserved and free
+  space) still fill the wedge above them.
+
 ## [0.1.5] - 2026-12-22
 
 ### Changed

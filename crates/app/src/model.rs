@@ -19,16 +19,14 @@
 //!
 //! # Extensions
 //!
-//! Real leaf arcs — files, empty folders and virtual leaves such as
-//! `<unaccounted>`, `<reserved by Windows>` or `<free space>` — are
-//! *extended* outward: the renderer fills the wedge from the leaf's ring up
-//! to the outer edge of the deepest ring ([`ChartModel::extended`]), so files
-//! and shallow branches do not leave empty wedges. A "smaller items" group
-//! is deliberately *not* extended: it stands for many tiny entries, and
-//! extending it would put a grey band around most of the chart and hide its
-//! size/depth outline. Hit testing maps an extension back to the leaf
-//! ([`ChartModel::hit_extension`]). Virtual leaves keep their
-//! hatched/outlined style so they still read as space without files.
+//! A leaf leaves the rings above it empty. For files that is the normal
+//! sunburst look, but the virtual leaves `<unaccounted>`, `<reserved by
+//! Windows>` and `<free space>` can be several percent of a drive, and the
+//! empty wedge above them reads as a hole in the chart. Their arcs are
+//! therefore *extended*: the renderer also fills the wedge from their ring
+//! up to the outer edge of the deepest ring ([`ChartModel::extended`]), and
+//! hit testing maps that wedge back to the arc
+//! ([`ChartModel::hit_extension`]).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -164,10 +162,18 @@ pub struct ChartModel {
     pub center: Center,
     /// Indices of the arcs drawn with an extension up to the outer edge
     /// of ring [`ChartModel::depth`] (see [Extensions](self#extensions)):
-    /// real leaves below the deepest ring, not "smaller items" groups.
-    /// Sorted by index.
+    /// virtual leaves below the deepest ring. A handful per model.
     pub extended: Vec<u32>,
     by_node: HashMap<NodeId, u32>,
+}
+
+/// Does a node with these flags get an extension when its arc is below the
+/// deepest ring? Virtual leaves only: unaccounted and reserved space
+/// (UNACCOUNTED) and free space (FREE).
+pub fn is_extended(node_flags: u16) -> bool {
+    node_flags & flags::VIRTUAL != 0
+        && node_flags & flags::DIR == 0
+        && node_flags & (flags::UNACCOUNTED | flags::FREE) != 0
 }
 
 static SERIAL: AtomicU64 = AtomicU64::new(1);
@@ -306,16 +312,10 @@ impl ChartModel {
             });
         }
         color_arcs(tree, &mut arcs, key.color_mode, key.dark, mode, key.now);
-        let mut has_child = vec![false; arcs.len()];
-        for a in &arcs {
-            if a.parent != NO_PARENT {
-                has_child[a.parent as usize] = true;
-            }
-        }
         let extended = arcs
             .iter()
             .enumerate()
-            .filter(|(i, a)| a.depth < layout.depth && !has_child[*i] && !a.is_rest())
+            .filter(|(_, a)| a.depth < layout.depth && a.node().is_some() && is_extended(a.flags))
             .map(|(i, _)| i as u32)
             .collect();
 
@@ -376,26 +376,16 @@ impl ChartModel {
 
     /// Index of the extended arc whose extension covers `angle` on ring
     /// `depth` (rings above the arc's own, up to [`ChartModel::depth`]).
+    /// Linear in the number of extensions (a handful).
     pub fn hit_extension(&self, angle: f32, depth: u8) -> Option<usize> {
         if depth > self.depth() {
             return None;
         }
         let a = angle.rem_euclid(std::f32::consts::TAU);
-        if self.hit(a, depth).is_some() {
-            return None;
-        }
-        // A leaf is the deepest arc of its angular slice. If there is no
-        // ordinary arc on `depth`, walk the rings inward to the first one:
-        // it cannot have children, or they would be on the next ring. A
-        // "smaller items" group is not extended, so it ends the walk with
-        // no hit.
-        let leaf = (1..depth).rev().find_map(|d| self.hit(a, d))?;
-        self.has_extension(leaf).then_some(leaf)
-    }
-
-    /// Is arc `i` drawn with an extension?
-    pub fn has_extension(&self, i: usize) -> bool {
-        self.extended.binary_search(&(i as u32)).is_ok()
+        self.extended.iter().map(|&i| i as usize).find(|&i| {
+            let arc = &self.arcs[i];
+            depth > arc.depth && arc.a0 <= a && a < arc.a1
+        })
     }
 
     /// [`ChartModel::hit`], else [`ChartModel::hit_extension`]: what the
@@ -723,58 +713,27 @@ mod tests {
     }
 
     #[test]
-    fn extensions_are_only_real_leaves() {
+    fn extensions_of_virtual_leaves() {
         let tree = synth::this_pc(9, 20_000);
         let m = ChartModel::build(&tree, key(&tree, 0, ColorMode::Folders), None, &NAMES);
-        assert!(m.depth() > 2);
-        // Every real leaf below the deepest ring is extended, and nothing
-        // else. "Smaller items" groups are deliberately left out.
-        let mut has_child = vec![false; m.arcs.len()];
-        for a in &m.arcs {
-            if a.parent != NO_PARENT {
-                has_child[a.parent as usize] = true;
-            }
-        }
-        let want: Vec<u32> = (0..m.arcs.len() as u32)
-            .filter(|&i| {
-                let a = &m.arcs[i as usize];
-                a.depth < m.depth() && !has_child[i as usize] && !a.is_rest()
-            })
-            .collect();
-        assert_eq!(m.extended, want);
         // Unaccounted and free space of both drives and C:'s reserved space
-        // (named like the engine's node), on ring 2, are among them.
+        // (named like the engine's node), on ring 2.
+        assert_eq!(m.extended.len(), 5);
         let names: Vec<String> = m
             .extended
             .iter()
-            .filter_map(|&i| {
-                m.arcs[i as usize]
-                    .node()
-                    .map(|n| display_name(&tree, n, &NAMES))
-            })
+            .map(|&i| display_name(&tree, m.arcs[i as usize].node().unwrap(), &NAMES))
             .collect();
         assert_eq!(names.iter().filter(|n| *n == NAMES.reserved).count(), 1);
         assert_eq!(names.iter().filter(|n| *n == NAMES.unaccounted).count(), 2);
-        // A "smaller items" group stays at its own ring: no extension and
-        // no hit in the rings above it.
-        let rests: Vec<usize> = m
-            .arcs
-            .iter()
-            .enumerate()
-            .filter(|(_, a)| a.is_rest() && a.depth < m.depth())
-            .map(|(i, _)| i)
-            .collect();
-        assert!(!rests.is_empty());
-        for i in rests {
-            let a = &m.arcs[i];
-            assert!(!m.has_extension(i));
-            assert_eq!(m.hit_extension(a.mid(), a.depth + 1), None);
-            assert_eq!(m.hit_extension(a.mid(), m.depth()), None);
-        }
-        // A leaf's own ring is a plain hit; every ring above maps to the
-        // leaf through its extension.
+        assert!(m.depth() > 2);
         for &i in &m.extended {
             let a = &m.arcs[i as usize];
+            assert_eq!(a.depth, 2);
+            assert!(is_extended(a.flags));
+            assert!(a.flags & (flags::FREE | flags::UNACCOUNTED) != 0);
+            // The own ring is a plain hit; every ring above, up to the
+            // deepest one, maps to the arc through its extension.
             assert_eq!(m.hit(a.mid(), a.depth), Some(i as usize));
             assert_eq!(m.hit_extension(a.mid(), a.depth), None);
             for d in a.depth + 1..=m.depth() {
@@ -789,15 +748,14 @@ mod tests {
             assert_ne!(m.hit_extension(a.a1 + 1e-4, a.depth + 1), Some(i as usize));
             assert_ne!(m.hit_extension(a.a0 - 1e-4, a.depth + 1), Some(i as usize));
         }
-        // Every ordinary arc still wins where it is.
+        // Regular arcs keep winning where they are.
         for (i, a) in m.arcs.iter().enumerate() {
             assert_eq!(m.hit_any(a.mid(), a.depth), Some(i));
-            assert_eq!(
-                m.has_extension(i),
-                !has_child[i] && a.depth < m.depth() && !a.is_rest()
-            );
-            if has_child[i] {
-                assert!(!m.has_extension(i));
+        }
+        // Folders and files are never extended.
+        for (i, a) in m.arcs.iter().enumerate() {
+            if !m.extended.contains(&(i as u32)) && a.depth < m.depth() {
+                assert!(a.is_rest() || !is_extended(a.flags));
             }
         }
     }
@@ -816,52 +774,39 @@ mod tests {
             };
             ChartModel::build(&tree, k, None, &NAMES)
         };
-        let virtual_extensions = |m: &ChartModel| {
-            m.extended
-                .iter()
-                .filter(|&&i| m.arcs[i as usize].flags & (flags::FREE | flags::UNACCOUNTED) != 0)
-                .count()
-        };
         // Virtual leaves on the deepest ring have nothing above them.
         let m = with(0, 2, true);
         assert_eq!(m.depth(), 2);
         assert!(m.extended.is_empty());
         assert_eq!(m.hit_extension(1.0, 3), None);
         let m = with(0, 3, true);
-        assert_eq!(virtual_extensions(&m), 5);
-        // Free space hidden: only the unaccounted and reserved virtual leaves.
+        assert_eq!(m.extended.len(), 5);
+        // Free space hidden: only the unaccounted and reserved arcs.
         let m = with(0, 12, false);
-        assert_eq!(virtual_extensions(&m), 3);
+        assert_eq!(m.extended.len(), 3);
         assert!(
             m.extended
                 .iter()
-                .filter(|&&i| {
-                    m.arcs[i as usize].flags & (flags::FREE | flags::UNACCOUNTED) != 0
-                })
                 .all(|&i| m.arcs[i as usize].flags & flags::UNACCOUNTED != 0)
         );
-        // A drive: its own unaccounted and reserved virtual leaves, on ring 1.
+        // A drive: its own unaccounted and reserved space, on ring 1.
         let c = tree.children(0).next().unwrap();
         let m = with(c, 12, false);
-        assert_eq!(virtual_extensions(&m), 2);
-        let i = *m
-            .extended
-            .iter()
-            .find(|&&i| m.arcs[i as usize].flags & flags::UNACCOUNTED != 0)
-            .unwrap();
-        let a = &m.arcs[i as usize];
+        assert_eq!(m.extended.len(), 2);
+        let a = &m.arcs[m.extended[0] as usize];
         assert_eq!(a.depth, 1);
-        assert_eq!(m.hit_any(a.mid(), m.depth()), Some(i as usize));
-        // A folder on it: no virtual leaves, but its leaf children are
-        // extended to fill the rings above them.
+        assert_eq!(m.hit_any(a.mid(), m.depth()), Some(m.extended[0] as usize));
+        // A folder on it: no virtual leaves, no extensions, no hits there.
         let folder = tree
             .children(c)
             .filter(|&f| tree.node(f).is_dir() && tree.has_children(f))
             .max_by_key(|&f| tree.size(f, SizeMode::Allocated))
             .unwrap();
         let m = with(folder, 12, true);
-        assert_eq!(virtual_extensions(&m), 0);
-        assert!(!m.extended.is_empty());
+        assert!(m.extended.is_empty());
+        for a in &m.arcs {
+            assert_eq!(m.hit_extension(a.mid(), a.depth + 1), None);
+        }
     }
 
     #[test]
@@ -871,6 +816,8 @@ mod tests {
         t.add_file(dir, "a", 1, 40_960, 0, 0);
         ringscan_engine::drive::apply_drive_extras(&mut t, 0, 1_000_000, 500_000, 81_920);
         let r = ringscan_engine::drive::reserved_of(&t, 0).expect("reserved node");
+        assert!(is_extended(t.node(r).flags()));
+        assert!(!is_extended(t.node(dir).flags()));
         let k = ModelKey {
             params: Params {
                 min_angle: 0.0,
