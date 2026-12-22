@@ -720,7 +720,7 @@ fn settings_menu(ui: &mut Ui, inp: &ToolbarIn, st: &mut Settings, out: &mut Tool
             };
             row(ui, s.language);
             let languages = [
-                (LangPref::Auto, s.lang_auto),
+                (LangPref::Auto, "Auto"),
                 (LangPref::Uk, "Українська"),
                 (LangPref::Ru, "Русский"),
                 (LangPref::Zh, "中文"),
@@ -729,18 +729,17 @@ fn settings_menu(ui: &mut Ui, inp: &ToolbarIn, st: &mut Settings, out: &mut Tool
                 (LangPref::Fr, "Français"),
                 (LangPref::En, "English"),
             ];
-            let current = languages
-                .iter()
-                .find(|(pref, _)| *pref == st.language)
-                .map_or(s.lang_auto, |(_, name)| *name);
-            egui::ComboBox::from_id_salt("language-menu")
-                .selected_text(current)
-                .width(220.0)
-                .show_ui(ui, |ui| {
-                    for (pref, name) in languages {
-                        ui.selectable_value(&mut st.language, pref, name);
+            for row in [&languages[..5], &languages[5..]] {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    for &(pref, name) in row {
+                        let resp = ui.selectable_value(&mut st.language, pref, name);
+                        if pref == LangPref::Auto {
+                            let _ = resp.on_hover_text(s.lang_auto);
+                        }
                     }
                 });
+            }
             ui.add_space(4.0);
             row(ui, s.theme);
             ui.horizontal(|ui| {
