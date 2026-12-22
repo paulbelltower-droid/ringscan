@@ -5,7 +5,7 @@ The RingScan window: a sunburst of a drive, a folder or the whole PC
 ∝ size), with a drive sidebar, a toolbar, a details panel and a status bar.
 Built on eframe/egui 0.37 (wgpu on Direct3D 12, 4× MSAA), Windows 11 look
 (Segoe UI Variable, Segoe Fluent Icons, light/dark following the system),
-Ukrainian and English. Scanning and file operations come from
+ Ukrainian, Russian and English. Scanning and file operations come from
 `ringscan-engine`, OS integration from `ringscan-win`.
 
 ## Command line
@@ -99,8 +99,9 @@ Free space is hidden by default: the chart then spans the used space, and
 the "Share" column and the tooltip percentages use the same base (on a
 drive, Users is ~53 % of the used space rather than ~20 % of the
 capacity). The center disc of a drive root or "This PC" still says how
-much is free ("вільно 1,15 ТБ" / "1.15 TB free"; for "This PC" the sum over
-the scanned drives), and so do the tooltips of the center and of a drive.
+much is free ("вільно 1,15 ТБ" / "свободно 1,15 ТБ" / "1.15 TB free"; for
+"This PC" the sum over the scanned drives), and so do the tooltips of the
+center and of a drive.
 Settings carry a `version`: a file without one (written before free space
 was hidden by default) gets `show_free = false` once; the toggle stays.
 
@@ -284,7 +285,7 @@ prompt).
 | `move @probe`, `click @probe [button]`, `dblclick @probe` | pointer at a probe point: `@dir`, `@file`, `@free`, `@rest`, `@center`, `@extension` (the widest extension above a virtual leaf), `@support` (the sidebar link), `@choose-folder`, `@recycle-bin`, `@ok` / `@cancel` while a confirmation is open, `@jar`, `@copy-usdt`, `@copy-btc`, `@donate-page`, `@close` while the Support dialog is open (links are logged, never opened, in scripts) |
 | `key <Name> [ctrl] [shift] [alt]`, `type <text>` | keyboard (egui key names: `Escape`, `F5`, `Delete`, `ArrowLeft`, `C`, ...) |
 | `shot <file.png>` | screenshot (the script waits until it is written) |
-| `lang uk\|en\|auto`, `theme light\|dark\|system`, `colors folders\|types\|age`, `tab 0..2` | settings |
+| `lang uk\|ru\|en\|auto`, `theme light\|dark\|system`, `colors folders\|types\|age`, `tab 0..2` | settings |
 | `set min-arc <deg>`, `set rings auto\|<n>` (`set depth <n>` = fixed), `set free on\|off`, `set size disk\|logical`, `set panels on\|off` | more settings |
 | `zoom <path>` / `select <path>` | focus a folder (`/` = root) / select a node (then `key Delete` asks to recycle it) |
 | `scan <path>` / `drive <X>` / `this-pc` | what "Choose folder…" does with that folder / a click on that drive card / on "This PC" (switch to a scan in memory, or scan) |

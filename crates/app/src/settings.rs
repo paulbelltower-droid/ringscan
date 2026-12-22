@@ -46,6 +46,7 @@ pub enum LangPref {
     #[default]
     Auto,
     Uk,
+    Ru,
     En,
 }
 
@@ -230,12 +231,12 @@ impl Settings {
     }
 
     /// The UI language: the explicit choice, or the OS language for Auto.
-    pub fn lang(&self, os_ukrainian: bool) -> Lang {
+    pub fn lang(&self, os: Lang) -> Lang {
         match self.language {
             LangPref::Uk => Lang::Uk,
+            LangPref::Ru => Lang::Ru,
             LangPref::En => Lang::En,
-            LangPref::Auto if os_ukrainian => Lang::Uk,
-            LangPref::Auto => Lang::En,
+            LangPref::Auto => os,
         }
     }
 }
@@ -256,6 +257,25 @@ mod tests {
         assert!(!s.show_free);
         assert_eq!(s.version, VERSION);
         assert!(!s.layout_params(12).show_free);
+    }
+
+    #[test]
+    fn language_choice_and_system_default() {
+        let mut s = Settings::default();
+        assert_eq!(s.lang(Lang::Uk), Lang::Uk);
+        assert_eq!(s.lang(Lang::Ru), Lang::Ru);
+        assert_eq!(s.lang(Lang::En), Lang::En);
+        s.language = LangPref::Ru;
+        assert_eq!(s.lang(Lang::En), Lang::Ru);
+        s.language = LangPref::Uk;
+        assert_eq!(s.lang(Lang::Ru), Lang::Uk);
+        s.language = LangPref::En;
+        assert_eq!(s.lang(Lang::Ru), Lang::En);
+        // The choice survives saving and loading.
+        s.language = LangPref::Ru;
+        let saved = serde_json::to_string(&s).unwrap();
+        let loaded: Settings = serde_json::from_str(&saved).unwrap();
+        assert_eq!(loaded.language, LangPref::Ru);
     }
 
     #[test]

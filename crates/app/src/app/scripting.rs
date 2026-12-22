@@ -40,6 +40,7 @@ impl App {
                 AppCmd::Lang(l) => {
                     self.settings.language = match l.as_str() {
                         "uk" => LangPref::Uk,
+                        "ru" => LangPref::Ru,
                         "en" => LangPref::En,
                         _ => LangPref::Auto,
                     }
@@ -351,7 +352,9 @@ impl App {
             "system": { "drives": drives, "drive_space": drive_space, "recycle_bin": self.recycle,
                         "elevated": self.elevated, "explorer_menu": self.explorer_menu,
                         "explorer_menu_exe": crate::platform::context_menu_exe(),
-                        "os_uk": self.os_uk, "relaunch_args": self.relaunch_args, "memory": memory,
+                        "os_uk": self.os_lang == ringscan_core::Lang::Uk,
+                        "os_lang": format!("{:?}", self.os_lang),
+                        "relaunch_args": self.relaunch_args, "memory": memory,
                         "busy": self.destructive.is_some() },
             "tree": tree_info,
             "cache": cache,

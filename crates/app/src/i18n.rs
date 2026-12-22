@@ -1,16 +1,17 @@
-//! All user-visible text, in Ukrainian and English.
+//! All user-visible text, in Ukrainian, Russian and English.
 //!
 //! Every string lives in one [`Strings`] table per language. A struct (not a
 //! key → string map) makes a missing translation a compile error, so the
-//! Ukrainian UI can never leak an English string. Text with numbers goes
+//! localized UI can never leak an English string. Text with numbers goes
 //! through the small helper methods on [`Tr`], which pick the right plural
-//! form (Ukrainian has three: 1 файл, 2 файли, 5 файлів) and number
-//! formatting from `ringscan_core::format`.
+//! form (Ukrainian and Russian have three: 1 файл, 2 файли / файла,
+//! 5 файлів / файлов) and number formatting from `ringscan_core::format`.
 //!
-//! Counts are grouped with a no-break space (U+00A0) in Ukrainian, as
-//! Windows does for uk-UA, not with the narrow one (U+202F): in Segoe UI
-//! Variable the narrow space is 1.7 px wide at 12.5 px, no wider than the
-//! side bearings of a "1" or "7", so `1 137 193` read as `1137193`.
+//! Counts are grouped with a no-break space (U+00A0) in Ukrainian and
+//! Russian, as Windows does for uk-UA and ru-RU, not with the narrow one
+//! (U+202F): in Segoe UI Variable the narrow space is 1.7 px wide at 12.5 px,
+//! no wider than the side bearings of a "1" or "7", so `1 137 193` read as
+//! `1137193`.
 //!
 //! The UI reads the active table through [`Tr`], a `Copy` handle created
 //! once per frame from the language setting.
@@ -350,6 +351,178 @@ pub static UK: Strings = Strings {
     ],
 };
 
+pub static RU: Strings = Strings {
+    app_name: "RingScan",
+    this_pc: "Этот компьютер",
+    drives: "Диски",
+    local_disk: "Локальный диск",
+    choose_folder: "Выбрать папку…",
+    choose_folder_tip: "Сканировать любую папку",
+    recycle_bin: "Корзина",
+    empty_bin: "Очистить…",
+    installed_apps: "Установленные приложения",
+    installed_apps_tip: "Открыть «Параметры › Приложения › Установленные приложения»",
+    unknown: "неизвестно",
+    scan_drive_tip: "Сканировать диск",
+
+    back_tip: "Назад (Alt+←, Backspace)",
+    up_tip: "На уровень выше (Alt+↑)",
+    rescan_tip: "Пересканировать текущую папку (F5)",
+    cancel_scan_tip: "Остановить сканирование",
+    search_hint: "Поиск",
+    search_tip: "Поиск по имени в текущей папке (Ctrl+F)",
+    clear_search_tip: "Очистить поиск (Esc)",
+    on_disk: "На диске",
+    logical: "Логический",
+    size_mode_tip: "Размер на диске (с учётом сжатия) или логический размер файлов",
+    colors_folders: "Папки",
+    colors_types: "Типы",
+    colors_age: "Возраст",
+    color_mode_tip: "Раскраска диаграммы",
+    settings: "Настройки",
+    language: "Язык",
+    lang_auto: "Как в системе",
+    theme: "Тема",
+    theme_system: "Как в системе",
+    theme_light: "Светлая",
+    theme_dark: "Тёмная",
+    show_free: "Показывать свободное место",
+    max_depth: "Кольца",
+    rings_auto: "Авто",
+    rings_auto_tip: "Столько колец, сколько помещается в окно с местом для названий",
+    rings_fixed_tip: "Отключите «Авто», чтобы задать количество",
+    min_arc: "Наименьшая дуга",
+    explorer_menu: "Пункт в контекстном меню Проводника",
+    explorer_menu_tip: "«Открыть в RingScan» для папок и дисков (только для текущего пользователя)",
+    run_as_admin: "Перезапустить от имени администратора",
+    run_as_admin_tip: "Быстрое сканирование NTFS через MFT требует прав администратора",
+    panel_toggle_tip: "Показать или скрыть панель",
+    scan_parent_tip: "Сканировать эту папку",
+
+    support: "Поддержать",
+    support_menu: "Поддержать RingScan…",
+    support_title: "Поддержать RingScan",
+    support_text: "RingScan бесплатен и имеет открытый исходный код. Если он вам помог, вы можете поддержать разработку.",
+    support_jar: "Банка Monobank",
+    support_jar_sub: "Карта, Apple Pay, Google Pay из любой страны",
+    support_usdt_warn: "Только сеть TRON (TRC-20)",
+    support_btc_warn: "Только сеть Bitcoin",
+    support_copy: "Скопировать адрес",
+    support_copied: "Адрес скопирован",
+    support_all: "Все способы на GitHub",
+    close: "Закрыть",
+
+    free_space: "Свободное место",
+    unaccounted: "Неучтённое место",
+    unaccounted_note: "Занятое место, которое не удалось просканировать (системные или недоступные данные)",
+    reserved: "Резерв Windows",
+    reserved_note: "Место, которое Windows держит про запас (для обновлений и нужд NTFS); файлов в нём нет",
+    orphaned: "Файлы без папки",
+    reparse_note: "Точка соединения или символическая ссылка — содержимое не учтено",
+    error_note: "Не удалось прочитать полностью",
+    cloud_note: "Облачный файл (учтена только локальная часть)",
+    of_parent: "от родительской",
+    of_focus: "от текущей",
+    modified: "Изменено",
+    click_up_tip: "Нажмите, чтобы подняться на уровень выше",
+    empty: "Пусто",
+    nothing_scanned: "Выберите диск или папку слева",
+
+    menu_zoom: "Приблизить",
+    menu_open: "Открыть",
+    menu_reveal: "Показать в Проводнике",
+    menu_copy_path: "Скопировать путь",
+    menu_rescan: "Пересканировать",
+    menu_recycle: "Переместить в корзину…",
+    menu_delete: "Удалить навсегда…",
+    menu_properties: "Свойства",
+
+    tab_contents: "Содержимое",
+    tab_largest: "Самые большие файлы",
+    tab_types: "Типы файлов",
+    col_name: "Имя",
+    col_size: "Размер",
+    col_percent: "Доля",
+    col_files: "Файлов",
+    col_modified: "Изменено",
+    no_files: "Здесь нет файлов",
+    computing: "Вычисление…",
+    no_ext: "(без расширения)",
+    nothing_found: "Ничего не найдено",
+    search_results: "Результаты поиска",
+
+    st_scanning: "Сканирование",
+    st_done: "Готово",
+    st_cancelled: "Остановлено",
+    st_idle: "Ожидание",
+    bg_stop_tip: "Остановить фоновые сканирования",
+    method_walk: "Обход папок",
+    method_demo: "Демонстрационные данные",
+    method_mft: "Таблица MFT",
+    method_mixed: "MFT + обход папок",
+    method_pending: "Подготовка",
+    method_tip_admin: "Быстрое чтение MFT требует прав администратора: «Перезапустить от имени администратора» в настройках",
+    note_not_elevated: "без прав администратора MFT недоступна, поэтому диск прочитан обходом папок",
+    note_no_drive_info: "не удалось получить сведения о диске, поэтому он прочитан обходом папок",
+    note_folder_only: "MFT читается только для целого диска, поэтому папка прочитана обходом",
+    focus: "Текущая папка",
+
+    dlg_recycle_title: "Переместить в корзину?",
+    dlg_delete_title: "Удалить навсегда?",
+    dlg_delete_warning: "Файлы будут удалены без корзины. Это действие нельзя отменить.",
+    dlg_empty_title: "Очистить корзину?",
+    dlg_empty_text: "Все объекты в корзине будут удалены навсегда.",
+    cancel: "Отмена",
+    btn_recycle: "Переместить в корзину",
+    btn_delete: "Удалить навсегда",
+    btn_empty: "Очистить корзину",
+    total: "Всего",
+
+    toast_copied: "Путь скопирован",
+    toast_not_recyclable: "Нельзя переместить в корзину (только удалить окончательно)",
+    toast_script_skipped: "Пропущено в режиме сценария",
+    toast_error: "Ошибка",
+    toast_not_found: "Путь не найден",
+    toast_recycled: "Перемещено в корзину",
+    toast_deleted: "Удалено",
+    toast_busy: "Дождитесь окончания сканирования",
+    toast_item_changed: "Элемент изменился после выбора (его пересканировали), поэтому ничего не удалено. Попробуйте ещё раз",
+    toast_open_link_failed: "Не удалось открыть ссылку",
+
+    grp_video: "Видео",
+    grp_audio: "Аудио",
+    grp_images: "Изображения",
+    grp_archives: "Архивы и образы",
+    grp_programs: "Программы",
+    grp_documents: "Документы",
+    grp_code: "Код и данные",
+    grp_system: "Системные",
+    grp_other: "Прочее",
+
+    age_day: "сегодня",
+    age_week: "неделя",
+    age_month: "месяц",
+    age_year: "год",
+    age_3y: "3 года",
+    age_10y: "10 лет",
+    legend_unaccounted: "Неучтённое / резерв",
+
+    month_short: [
+        "янв.",
+        "февр.",
+        "мар.",
+        "апр.",
+        "май",
+        "июн.",
+        "июл.",
+        "авг.",
+        "сент.",
+        "окт.",
+        "нояб.",
+        "дек.",
+    ],
+};
+
 pub static EN: Strings = Strings {
     app_name: "RingScan",
     this_pc: "This PC",
@@ -518,9 +691,9 @@ pub struct Tr {
     pub s: &'static Strings,
 }
 
-/// Ukrainian plural category of `n`: 0 = one (1, 21), 1 = few (2–4, 22–24),
-/// 2 = many (0, 5–20, 25–30, ...).
-fn uk_plural(n: u64) -> usize {
+/// Ukrainian and Russian plural category of `n`: 0 = one (1, 21), 1 = few
+/// (2–4, 22–24), 2 = many (0, 5–20, 25–30, ...).
+fn slavic_plural(n: u64) -> usize {
     let (m10, m100) = (n % 10, n % 100);
     if m10 == 1 && m100 != 11 {
         0
@@ -537,6 +710,7 @@ impl Tr {
             lang,
             s: match lang {
                 Lang::Uk => &UK,
+                Lang::Ru => &RU,
                 Lang::En => &EN,
             },
         }
@@ -556,24 +730,40 @@ impl Tr {
     }
 
     /// "N noun" with the right plural form.
-    fn counted(&self, n: u64, uk: [&str; 3], en: [&str; 2]) -> String {
+    fn counted(&self, n: u64, uk: [&str; 3], ru: [&str; 3], en: [&str; 2]) -> String {
         let word = match self.lang {
-            Lang::Uk => uk[uk_plural(n)],
+            Lang::Uk => uk[slavic_plural(n)],
+            Lang::Ru => ru[slavic_plural(n)],
             Lang::En => en[usize::from(n != 1)],
         };
         format!("{} {}", self.count(n), word)
     }
 
     pub fn n_files(&self, n: u64) -> String {
-        self.counted(n, ["файл", "файли", "файлів"], ["file", "files"])
+        self.counted(
+            n,
+            ["файл", "файли", "файлів"],
+            ["файл", "файла", "файлов"],
+            ["file", "files"],
+        )
     }
 
     pub fn n_folders(&self, n: u64) -> String {
-        self.counted(n, ["папка", "папки", "папок"], ["folder", "folders"])
+        self.counted(
+            n,
+            ["папка", "папки", "папок"],
+            ["папка", "папки", "папок"],
+            ["folder", "folders"],
+        )
     }
 
     pub fn n_items(&self, n: u64) -> String {
-        self.counted(n, ["об'єкт", "об'єкти", "об'єктів"], ["item", "items"])
+        self.counted(
+            n,
+            ["об'єкт", "об'єкти", "об'єктів"],
+            ["объект", "объекта", "объектов"],
+            ["item", "items"],
+        )
     }
 
     /// Tooltip title of a Rest arc.
@@ -585,17 +775,24 @@ impl Tr {
                 "дрібніші елементи",
                 "дрібніших елементів",
             ],
+            ["меньший элемент", "меньшие элементы", "меньших элементов"],
             ["smaller item", "smaller items"],
         )
     }
 
     pub fn n_drives(&self, n: u64) -> String {
-        self.counted(n, ["диск", "диски", "дисків"], ["drive", "drives"])
+        self.counted(
+            n,
+            ["диск", "диски", "дисків"],
+            ["диск", "диска", "дисков"],
+            ["drive", "drives"],
+        )
     }
 
     pub fn and_more(&self, n: u64) -> String {
         match self.lang {
             Lang::Uk => format!("…і ще {}", self.count(n)),
+            Lang::Ru => format!("…и ещё {}", self.count(n)),
             Lang::En => format!("…and {} more", self.count(n)),
         }
     }
@@ -603,6 +800,7 @@ impl Tr {
     pub fn free_of(&self, free: u64, total: u64) -> String {
         match self.lang {
             Lang::Uk => format!("{} вільно з {}", self.size(free), self.size(total)),
+            Lang::Ru => format!("{} свободно из {}", self.size(free), self.size(total)),
             Lang::En => format!("{} free of {}", self.size(free), self.size(total)),
         }
     }
@@ -611,6 +809,7 @@ impl Tr {
     pub fn free(&self, free: u64) -> String {
         match self.lang {
             Lang::Uk => format!("вільно {}", self.size(free)),
+            Lang::Ru => format!("свободно {}", self.size(free)),
             Lang::En => format!("{} free", self.size(free)),
         }
     }
@@ -618,6 +817,7 @@ impl Tr {
     pub fn used(&self, used: u64) -> String {
         match self.lang {
             Lang::Uk => format!("зайнято {}", self.size(used)),
+            Lang::Ru => format!("занято {}", self.size(used)),
             Lang::En => format!("{} used", self.size(used)),
         }
     }
@@ -625,6 +825,7 @@ impl Tr {
     pub fn files_per_sec(&self, rate: u64) -> String {
         match self.lang {
             Lang::Uk => format!("{} файлів/с", self.count(rate)),
+            Lang::Ru => format!("{} файлов/с", self.count(rate)),
             Lang::En => format!("{} files/s", self.count(rate)),
         }
     }
@@ -645,18 +846,29 @@ impl Tr {
         self.counted(
             n,
             ["сканування у фоні", "сканування у фоні", "сканувань у фоні"],
+            [
+                "сканирование в фоне",
+                "сканирования в фоне",
+                "сканирований в фоне",
+            ],
             ["scan in the background", "scans in the background"],
         )
     }
 
     pub fn n_errors(&self, n: u64) -> String {
-        self.counted(n, ["помилка", "помилки", "помилок"], ["error", "errors"])
+        self.counted(
+            n,
+            ["помилка", "помилки", "помилок"],
+            ["ошибка", "ошибки", "ошибок"],
+            ["error", "errors"],
+        )
     }
 
     pub fn threads(&self, n: usize) -> String {
         self.counted(
             n as u64,
             ["потік", "потоки", "потоків"],
+            ["поток", "потока", "потоков"],
             ["thread", "threads"],
         )
     }
@@ -685,6 +897,16 @@ impl Tr {
                         "{letter}: має невідому файлову систему, тому диск прочитано обходом папок"
                     )
                 }
+                (Lang::Ru, false) => {
+                    format!(
+                        "{letter}: имеет файловую систему {fs}, а не NTFS, поэтому диск прочитан обходом папок"
+                    )
+                }
+                (Lang::Ru, true) => {
+                    format!(
+                        "{letter}: имеет неизвестную файловую систему, поэтому диск прочитан обходом папок"
+                    )
+                }
                 (Lang::En, false) => {
                     format!("{letter}: is {fs}, not NTFS, so the drive was walked")
                 }
@@ -697,6 +919,9 @@ impl Tr {
                 Lang::Uk => {
                     format!("не вдалося прочитати MFT ({e}), тому диск прочитано обходом папок")
                 }
+                Lang::Ru => {
+                    format!("не удалось прочитать MFT ({e}), поэтому диск прочитан обходом папок")
+                }
                 Lang::En => format!("the MFT could not be read ({e}), so the drive was walked"),
             },
         }
@@ -708,6 +933,7 @@ impl Tr {
         let s = self.s.toast_open_link_failed;
         match (code, self.lang) {
             (Some(c), Lang::Uk) => format!("{s} (код {c})"),
+            (Some(c), Lang::Ru) => format!("{s} (код {c})"),
             (Some(c), Lang::En) => format!("{s} (code {c})"),
             (None, _) => s.to_string(),
         }
@@ -718,7 +944,7 @@ impl Tr {
     pub fn degrees(&self, v: f64) -> String {
         let number = format!("{v:.2}");
         match self.lang {
-            Lang::Uk => format!("{}°", number.replace('.', ",")),
+            Lang::Uk | Lang::Ru => format!("{}°", number.replace('.', ",")),
             Lang::En => format!("{number}°"),
         }
     }
@@ -730,9 +956,9 @@ impl Tr {
         t.parse().ok().filter(|v: &f64| v.is_finite())
     }
 
-    /// "12 бер. 2024" / "Mar 12, 2024" for a *local* wall-clock time in
-    /// seconds since 1970 (`platform::local_time` of a unix time), so the
-    /// day is the one Explorer shows.
+    /// "12 бер. 2024" / "12 мар. 2024" / "Mar 12, 2024" for a *local*
+    /// wall-clock time in seconds since 1970 (`platform::local_time` of a
+    /// unix time), so the day is the one Explorer shows.
     pub fn date(&self, local: i64) -> String {
         if local <= 0 {
             return "—".into();
@@ -740,7 +966,7 @@ impl Tr {
         let (y, m, d) = civil_from_days(local.div_euclid(86_400));
         let mon = self.s.month_short[(m - 1) as usize];
         match self.lang {
-            Lang::Uk => format!("{d} {mon} {y}"),
+            Lang::Uk | Lang::Ru => format!("{d} {mon} {y}"),
             Lang::En => format!("{mon} {d}, {y}"),
         }
     }
@@ -753,7 +979,7 @@ impl Tr {
         }
         let (y, m, d) = civil_from_days(local.div_euclid(86_400));
         match self.lang {
-            Lang::Uk => format!("{d:02}.{m:02}.{y}"),
+            Lang::Uk | Lang::Ru => format!("{d:02}.{m:02}.{y}"),
             Lang::En => format!("{y}-{m:02}-{d:02}"),
         }
     }
@@ -807,20 +1033,30 @@ mod tests {
             UnitNote::MftFailed("Відмовлено в доступі. (os error 5)".into()),
             UnitNote::FolderOnly,
         ];
-        let (uk, en) = (Tr::new(Lang::Uk), Tr::new(Lang::En));
+        let (uk, ru, en) = (Tr::new(Lang::Uk), Tr::new(Lang::Ru), Tr::new(Lang::En));
         for n in &notes {
             let english = n.to_string();
-            let u = uk.unit_note(n);
-            assert!(u.chars().any(|c| ('а'..='я').contains(&c)), "{u}");
-            assert!(!u.contains("walked") && !u.contains("not NTFS"), "{u}");
-            assert_ne!(u, english);
+            for t in [uk, ru] {
+                let u = t.unit_note(n);
+                assert!(u.chars().any(|c| ('а'..='я').contains(&c)), "{u}");
+                assert!(!u.contains("walked") && !u.contains("not NTFS"), "{u}");
+                assert_ne!(u, english);
+            }
             assert!(en.unit_note(n).is_ascii() || matches!(n, UnitNote::MftFailed(_)));
         }
         assert!(uk.unit_note(&notes[1]).starts_with("G: "));
         assert!(uk.unit_note(&notes[1]).contains("FAT32"));
+        assert!(
+            ru.unit_note(&notes[1])
+                .contains("имеет файловую систему FAT32")
+        );
         assert_eq!(
             uk.open_link_failed(Some(31)),
             "Не вдалося відкрити посилання (код 31)"
+        );
+        assert_eq!(
+            ru.open_link_failed(Some(31)),
+            "Не удалось открыть ссылку (код 31)"
         );
         assert_eq!(en.open_link_failed(None), "Could not open the link");
     }
@@ -839,37 +1075,55 @@ mod tests {
         assert_eq!(t.n_background(2), "2 сканування у фоні");
         assert_eq!(t.n_background(5), "5 сканувань у фоні");
         assert_eq!(e.n_background(1), "1 scan in the background");
+        let r = Tr::new(Lang::Ru);
+        assert_eq!(r.n_files(1), "1 файл");
+        assert_eq!(r.n_files(3), "3 файла");
+        assert_eq!(r.n_files(11), "11 файлов");
+        assert_eq!(r.n_files(21), "21 файл");
+        assert_eq!(r.n_files(112), "112 файлов");
+        assert_eq!(r.n_folders(2), "2 папки");
+        assert_eq!(r.n_drives(2), "2 диска");
+        assert_eq!(r.n_background(2), "2 сканирования в фоне");
+        assert_eq!(r.n_background(5), "5 сканирований в фоне");
     }
 
     /// Every count helper groups thousands, in every plural form (the
     /// "few" form, 2-4 / 22-24 but not 12-14, once looked ungrouped).
     #[test]
     fn counts_grouped_in_all_plural_forms() {
-        let (uk, en) = (Tr::new(Lang::Uk), Tr::new(Lang::En));
-        let cases: [(u64, &str, &str, &str); 16] = [
-            (0, "0", "файлів", "files"),
-            (1, "1", "файл", "file"),
-            (2, "2", "файли", "files"),
-            (4, "4", "файли", "files"),
-            (5, "5", "файлів", "files"),
-            (11, "11", "файлів", "files"),
-            (12, "12", "файлів", "files"),
-            (14, "14", "файлів", "files"),
-            (21, "21", "файл", "files"),
-            (22, "22", "файли", "files"),
-            (25, "25", "файлів", "files"),
-            (1_001, "1 001", "файл", "files"),
-            (909_535, "909 535", "файлів", "files"),
-            (917_152, "917 152", "файли", "files"),
-            (1_137_193, "1 137 193", "файли", "files"),
-            (1_000_000_000_012, "1 000 000 000 012", "файлів", "files"),
+        let (uk, ru, en) = (Tr::new(Lang::Uk), Tr::new(Lang::Ru), Tr::new(Lang::En));
+        let cases: [(u64, &str, &str, &str, &str); 16] = [
+            (0, "0", "файлів", "файлов", "files"),
+            (1, "1", "файл", "файл", "file"),
+            (2, "2", "файли", "файла", "files"),
+            (4, "4", "файли", "файла", "files"),
+            (5, "5", "файлів", "файлов", "files"),
+            (11, "11", "файлів", "файлов", "files"),
+            (12, "12", "файлів", "файлов", "files"),
+            (14, "14", "файлів", "файлов", "files"),
+            (21, "21", "файл", "файл", "files"),
+            (22, "22", "файли", "файла", "files"),
+            (25, "25", "файлів", "файлов", "files"),
+            (1_001, "1 001", "файл", "файл", "files"),
+            (909_535, "909 535", "файлів", "файлов", "files"),
+            (917_152, "917 152", "файли", "файла", "files"),
+            (1_137_193, "1 137 193", "файли", "файла", "files"),
+            (
+                1_000_000_000_012,
+                "1 000 000 000 012",
+                "файлів",
+                "файлов",
+                "files",
+            ),
         ];
-        for (n, digits, uk_word, en_word) in cases {
+        for (n, digits, uk_word, ru_word, en_word) in cases {
             let uk_num = digits.replace(' ', "\u{A0}");
             let en_num = digits.replace(' ', ",");
             assert_eq!(uk.count(n), uk_num, "{n}");
+            assert_eq!(ru.count(n), uk_num, "{n}");
             assert_eq!(en.count(n), en_num, "{n}");
             assert_eq!(uk.n_files(n), format!("{uk_num} {uk_word}"), "{n}");
+            assert_eq!(ru.n_files(n), format!("{uk_num} {ru_word}"), "{n}");
             assert_eq!(en.n_files(n), format!("{en_num} {en_word}"), "{n}");
             // The other helpers share the number.
             for text in [
@@ -899,10 +1153,26 @@ mod tests {
             ] {
                 assert!(text.contains(&en_num), "{text:?}");
             }
+            for text in [
+                ru.n_folders(n),
+                ru.n_items(n),
+                ru.n_smaller_items(n),
+                ru.n_drives(n),
+                ru.n_errors(n),
+                ru.n_background(n),
+                ru.files_per_sec(n),
+                ru.and_more(n),
+                ru.n_results(n, true),
+            ] {
+                assert!(text.contains(&uk_num), "{text:?}");
+                assert!(!text.contains('\u{202F}'), "{text:?}");
+            }
         }
         assert_eq!(uk.n_folders(316_454), "316\u{A0}454 папки");
         assert_eq!(uk.n_folders(1_000_001), "1\u{A0}000\u{A0}001 папка");
         assert_eq!(uk.threads(12), "12 потоків");
+        assert_eq!(ru.threads(2), "2 потока");
+        assert_eq!(ru.threads(5), "5 потоков");
         assert_eq!(en.threads(1), "1 thread");
     }
 
@@ -910,6 +1180,7 @@ mod tests {
     fn free_text() {
         let gb = 1u64 << 30;
         assert_eq!(Tr::new(Lang::Uk).free(1178 * gb), "вільно 1,15 ТБ");
+        assert_eq!(Tr::new(Lang::Ru).free(1178 * gb), "свободно 1,15 ТБ");
         assert_eq!(Tr::new(Lang::En).free(1178 * gb), "1.15 TB free");
     }
 
@@ -920,6 +1191,7 @@ mod tests {
         assert_eq!(civil_from_days(20_771), (2026, 11, 14));
         let t = Tr::new(Lang::Uk);
         assert_eq!(t.short_date(1_767_225_600), "01.01.2026");
+        assert_eq!(Tr::new(Lang::Ru).short_date(1_767_225_600), "01.01.2026");
     }
 
     #[test]
@@ -930,16 +1202,20 @@ mod tests {
         let utc = 1_794_695_400;
         let kyiv = utc + 7_200;
         let (uk, en) = (Tr::new(Lang::Uk), Tr::new(Lang::En));
+        let ru = Tr::new(Lang::Ru);
         assert_eq!(uk.short_date(utc), "14.11.2026");
         assert_eq!(uk.short_date(kyiv), "15.11.2026");
         assert_eq!(en.short_date(kyiv), "2026-11-15");
         assert_eq!(uk.date(kyiv), format!("15 {} 2026", UK.month_short[10]));
+        assert_eq!(ru.short_date(kyiv), "15.11.2026");
+        assert_eq!(ru.date(kyiv), "15 нояб. 2026");
         assert_eq!(en.date(kyiv), "Nov 15, 2026");
     }
 
     #[test]
     fn degrees_use_the_decimal_separator() {
         assert_eq!(Tr::new(Lang::Uk).degrees(0.3), "0,30°");
+        assert_eq!(Tr::new(Lang::Ru).degrees(0.3), "0,30°");
         assert_eq!(Tr::new(Lang::En).degrees(0.3), "0.30°");
         assert_eq!(Tr::new(Lang::Uk).degrees(3.0), "3,00°");
         for text in ["0,3", "0.3", "0,3°", " 0.30 ° "] {

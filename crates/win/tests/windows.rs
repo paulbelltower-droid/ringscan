@@ -714,6 +714,11 @@ fn process_info_matches_system_tools() {
         lang.trim().starts_with("uk"),
         "display language {lang:?}"
     );
+    assert_eq!(
+        ringscan_win::ui_lang_russian(),
+        lang.trim().starts_with("ru"),
+        "display language {lang:?}"
+    );
     eprintln!("elevated = {elevated}, display language = {}", lang.trim());
 }
 

@@ -56,7 +56,7 @@ use eframe::egui::{
     self, CentralPanel, Context, Frame, Key, Modifiers, PointerButton, Rect, Stroke, TextureHandle,
     Theme, Ui, ViewportCommand, pos2,
 };
-use ringscan_core::{NONE, NodeId, stats};
+use ringscan_core::{Lang, NONE, NodeId, stats};
 
 use crate::actions::{Action, MenuTarget};
 use crate::chart::{self, Transition};
@@ -160,7 +160,7 @@ pub struct App {
     script_mode: bool,
     /// Settings and egui memory are loaded and saved.
     persist: bool,
-    os_uk: bool,
+    os_lang: Lang,
     ui_font: UiFont,
     clock: Instant,
     now_unix: i64,
@@ -307,7 +307,7 @@ impl App {
             // Scripted runs never touch the user's Explorer menu entry.
             platform::use_test_registry_key();
         }
-        let os_uk = platform::ui_lang_ukrainian();
+        let os_lang = platform::ui_lang();
         let demo = opts.demo.is_some() || opts.perf_tree;
         let scan = match (&opts.demo, &opts.path) {
             _ if opts.perf_tree => Scan::demo_uniform(7, 4),
@@ -315,7 +315,7 @@ impl App {
             (None, Some(p)) if scannable(p) => Scan::path(p),
             (None, Some(p)) => {
                 // A missing folder or drive: say so and show "This PC".
-                let tr = Tr::new(settings.lang(os_uk));
+                let tr = Tr::new(settings.lang(os_lang));
                 toasts.error(format!("{}: {}", tr.s.toast_not_found, p.display()), 0.0);
                 Scan::this_pc()
             }
@@ -346,12 +346,12 @@ impl App {
             params: settings.layout_params(12),
             color_mode: settings.color_mode,
             dark,
-            lang: settings.lang(os_uk),
+            lang: settings.lang(os_lang),
             search: 0,
             now: now_unix,
         };
         App {
-            os_uk,
+            os_lang,
             ui_font,
             clock: Instant::now(),
             now_unix,
@@ -413,7 +413,7 @@ impl App {
     }
 
     fn tr(&self) -> Tr {
-        Tr::new(self.settings.lang(self.os_uk))
+        Tr::new(self.settings.lang(self.os_lang))
     }
 
     fn now(&self) -> f64 {
@@ -522,7 +522,7 @@ impl App {
             params: self.settings.layout_params(auto),
             color_mode: self.settings.color_mode,
             dark,
-            lang: self.settings.lang(self.os_uk),
+            lang: self.settings.lang(self.os_lang),
             search: highlight.map_or(0, |h| h.1),
             now: self.now_unix,
         };

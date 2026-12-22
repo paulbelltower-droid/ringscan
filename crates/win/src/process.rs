@@ -41,6 +41,15 @@ pub fn ui_lang_ukrainian() -> bool {
     false
 }
 
+/// Whether the user's Windows display language is Russian
+/// (`GetUserDefaultUILanguage`, primary language `LANG_RUSSIAN`).
+pub fn ui_lang_russian() -> bool {
+    #[cfg(windows)]
+    return imp::ui_lang_russian();
+    #[cfg(not(windows))]
+    false
+}
+
 /// Turns off the system's critical-error and open-file dialogs for the whole
 /// process (`SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX)`),
 /// so touching an empty card reader or a dead drive fails with an error
@@ -101,7 +110,7 @@ mod imp {
     use windows_sys::Win32::System::Diagnostics::Debug::{
         SEM_FAILCRITICALERRORS, SEM_NOOPENFILEERRORBOX, SetErrorMode,
     };
-    use windows_sys::Win32::System::SystemServices::LANG_UKRAINIAN;
+    use windows_sys::Win32::System::SystemServices::{LANG_RUSSIAN, LANG_UKRAINIAN};
     use windows_sys::Win32::System::Threading::{
         GetCurrentProcess, GetCurrentProcessId, OpenProcessToken,
     };
@@ -142,6 +151,12 @@ mod imp {
         // SAFETY: plain FFI call.
         let lang = unsafe { GetUserDefaultUILanguage() };
         u32::from(lang & 0x3FF) == LANG_UKRAINIAN
+    }
+
+    pub(super) fn ui_lang_russian() -> bool {
+        // SAFETY: plain FFI call.
+        let lang = unsafe { GetUserDefaultUILanguage() };
+        u32::from(lang & 0x3FF) == LANG_RUSSIAN
     }
 
     pub(super) fn disable_error_dialogs() {
@@ -286,7 +301,8 @@ mod tests {
         // The automated runs are not elevated; just exercise the calls.
         let elevated = is_elevated();
         let uk = ui_lang_ukrainian();
-        eprintln!("is_elevated = {elevated}, ui_lang_ukrainian = {uk}");
+        let ru = ui_lang_russian();
+        eprintln!("is_elevated = {elevated}, ui_lang_ukrainian = {uk}, ui_lang_russian = {ru}");
         disable_error_dialogs();
     }
 }

@@ -227,6 +227,7 @@ impl App {
             Action::SetExplorerMenu(on) => {
                 let text = match tr.lang {
                     ringscan_core::Lang::Uk => "Відкрити в RingScan",
+                    ringscan_core::Lang::Ru => "Открыть в RingScan",
                     ringscan_core::Lang::En => "Open in RingScan",
                 };
                 let r = platform::set_context_menu(on, text);

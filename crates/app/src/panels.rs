@@ -719,9 +719,10 @@ fn settings_menu(ui: &mut Ui, inp: &ToolbarIn, st: &mut Settings, out: &mut Tool
                 ui.label(RichText::new(label).color(pal.text_dim).size(12.5));
             };
             row(ui, s.language);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.selectable_value(&mut st.language, LangPref::Auto, s.lang_auto);
                 ui.selectable_value(&mut st.language, LangPref::Uk, "Українська");
+                ui.selectable_value(&mut st.language, LangPref::Ru, "Русский");
                 ui.selectable_value(&mut st.language, LangPref::En, "English");
             });
             ui.add_space(4.0);
@@ -767,7 +768,7 @@ fn settings_menu(ui: &mut Ui, inp: &ToolbarIn, st: &mut Settings, out: &mut Tool
                 egui::Slider::new(&mut st.min_arc_deg, settings::MIN_ARC_RANGE)
                     .logarithmic(true)
                     .max_decimals(2)
-                    // "0,30°" in Ukrainian, like every other number.
+                    // "0,30°" in Ukrainian and Russian, like every other number.
                     .custom_formatter(move |v, _| inp.tr.degrees(v))
                     .custom_parser(Tr::parse_decimal),
             );

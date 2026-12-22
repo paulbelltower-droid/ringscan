@@ -5,7 +5,7 @@
 //! * [`drives`] — `ringscan_win::drives` (label, file system, kind, sizes;
 //!   never waits more than 1.5 s for a dead drive, so the app calls it on a
 //!   background thread);
-//! * [`ui_lang_ukrainian`], [`is_elevated`], [`relaunch_elevated`];
+//! * [`ui_lang`], [`is_elevated`], [`relaunch_elevated`];
 //! * [`open`], [`reveal`], [`properties`], [`open_installed_apps`],
 //!   [`relaunch_elevated`]: shell calls. The app runs them on the **shell
 //!   thread** ([`on_shell_thread`]), never on the UI thread: `ShellExecuteEx`
@@ -107,9 +107,17 @@ pub fn drives() -> Vec<DriveInfo> {
         .collect()
 }
 
-/// Is the Windows display language Ukrainian (`GetUserDefaultUILanguage`)?
-pub fn ui_lang_ukrainian() -> bool {
-    ringscan_win::ui_lang_ukrainian()
+/// The Windows display language as a UI language: Ukrainian, Russian or
+/// English (`GetUserDefaultUILanguage`). Other display languages fall back to
+/// English.
+pub fn ui_lang() -> ringscan_core::Lang {
+    if ringscan_win::ui_lang_ukrainian() {
+        ringscan_core::Lang::Uk
+    } else if ringscan_win::ui_lang_russian() {
+        ringscan_core::Lang::Ru
+    } else {
+        ringscan_core::Lang::En
+    }
 }
 
 /// Does this process run elevated (administrator token)?

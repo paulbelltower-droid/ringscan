@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Russian interface**, including Russian number, size, percentage and
+  date formatting. It is used automatically when the Windows display
+  language is Russian, and can be chosen in Settings › Language.
+
 ## [0.1.1] - 2026-11-15
 
 ### Changed

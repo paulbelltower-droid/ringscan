@@ -34,6 +34,9 @@ impl Rig {
             size: vec2(w, h),
             time: 0.0,
         };
+        // The headless tests do not follow the host's display language, so
+        // their expected labels and layout stay the same everywhere.
+        rig.app.settings.language = crate::settings::LangPref::En;
         rig.frames(3);
         rig
     }
