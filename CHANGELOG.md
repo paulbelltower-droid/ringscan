@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-22
+
+### Changed
+
+- The program name now includes its version in the window title and
+  sidebar ("RingScan 0.1.5").
+
 ## [0.1.4] - 2026-12-22
 
 ### Changed

@@ -20,6 +20,10 @@
 
 use ringscan_core::{Lang, format};
 
+/// Program name with its version, shown in the window title, sidebar and
+/// diagnostic dialogs.
+pub const APP_NAME: &str = concat!("RingScan ", env!("CARGO_PKG_VERSION"));
+
 /// The text of one language.
 pub struct Strings {
     pub app_name: &'static str,
@@ -182,7 +186,7 @@ pub struct Strings {
 }
 
 pub static UK: Strings = Strings {
-    app_name: "RingScan",
+    app_name: APP_NAME,
     this_pc: "Цей ПК",
     drives: "Диски",
     local_disk: "Локальний диск",
@@ -354,7 +358,7 @@ pub static UK: Strings = Strings {
 };
 
 pub static RU: Strings = Strings {
-    app_name: "RingScan",
+    app_name: APP_NAME,
     this_pc: "Этот компьютер",
     drives: "Диски",
     local_disk: "Локальный диск",
@@ -526,7 +530,7 @@ pub static RU: Strings = Strings {
 };
 
 pub static ZH: Strings = Strings {
-    app_name: "RingScan",
+    app_name: APP_NAME,
     this_pc: "此电脑",
     drives: "磁盘",
     local_disk: "本地磁盘",
@@ -676,7 +680,7 @@ pub static ZH: Strings = Strings {
 };
 
 pub static ES: Strings = Strings {
-    app_name: "RingScan",
+    app_name: APP_NAME,
     this_pc: "Este equipo",
     drives: "Unidades",
     local_disk: "Disco local",
@@ -826,7 +830,7 @@ pub static ES: Strings = Strings {
 };
 
 pub static DE: Strings = Strings {
-    app_name: "RingScan",
+    app_name: APP_NAME,
     this_pc: "Dieser PC",
     drives: "Laufwerke",
     local_disk: "Lokaler Datenträger",
@@ -977,7 +981,7 @@ pub static DE: Strings = Strings {
 };
 
 pub static FR: Strings = Strings {
-    app_name: "RingScan",
+    app_name: APP_NAME,
     this_pc: "Ce PC",
     drives: "Lecteurs",
     local_disk: "Disque local",
@@ -1128,7 +1132,7 @@ pub static FR: Strings = Strings {
 };
 
 pub static EN: Strings = Strings {
-    app_name: "RingScan",
+    app_name: APP_NAME,
     this_pc: "This PC",
     drives: "Drives",
     local_disk: "Local Disk",
@@ -1764,6 +1768,14 @@ pub fn civil_from_days(z: i64) -> (i64, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn app_name_carries_the_package_version() {
+        assert_eq!(APP_NAME, format!("RingScan {}", env!("CARGO_PKG_VERSION")));
+        for t in [&UK, &RU, &ZH, &ES, &DE, &FR, &EN] {
+            assert_eq!(t.app_name, APP_NAME);
+        }
+    }
 
     /// Every engine note reads in the UI language (the Ukrainian UI used to
     /// show all but one of them in English).

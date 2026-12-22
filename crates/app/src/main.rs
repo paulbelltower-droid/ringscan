@@ -179,7 +179,7 @@ fn main() -> eframe::Result {
         }
     };
     let viewport = egui::ViewportBuilder::default()
-        .with_title("RingScan")
+        .with_title(crate::i18n::APP_NAME)
         .with_app_id("RingScan")
         .with_inner_size([1280.0, 800.0])
         .with_min_inner_size([760.0, 520.0])
@@ -222,7 +222,7 @@ fn fatal_message(text: &str) {
     {
         use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
         let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
-        let (text, title) = (wide(text), wide("RingScan"));
+        let (text, title) = (wide(text), wide(crate::i18n::APP_NAME));
         // SAFETY: NUL-terminated UTF-16 strings, no owner window.
         unsafe {
             MessageBoxW(

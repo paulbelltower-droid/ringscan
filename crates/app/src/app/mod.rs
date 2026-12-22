@@ -1170,9 +1170,9 @@ impl eframe::App for App {
             ctx.request_repaint();
         }
         let title = if self.model.center.name.is_empty() {
-            "RingScan".to_string()
+            crate::i18n::APP_NAME.to_string()
         } else {
-            format!("{} - RingScan", self.model.center.name)
+            format!("{} - {}", self.model.center.name, crate::i18n::APP_NAME)
         };
         if title != self.title {
             ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));
