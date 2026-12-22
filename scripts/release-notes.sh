@@ -10,6 +10,7 @@
 set -euo pipefail
 
 version="${1:?usage: release-notes.sh VERSION}"
+repo="${GITHUB_REPOSITORY:-dimanester/ringscan}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 changelog="$root/CHANGELOG.md"
 
@@ -49,6 +50,6 @@ repository, compare its SHA-256 with \`RingScan.exe.sha256\`
 provenance with the GitHub CLI:
 
 \`\`\`
-gh attestation verify RingScan.exe -R dimanester/ringscan
+gh attestation verify RingScan.exe -R "$repo"
 \`\`\`
 EOF

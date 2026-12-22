@@ -7,12 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-22
+
 ### Added
 
-- **Russian, Chinese, Spanish, German and French interfaces**, with local
-  number, size, percentage and date formatting. Each is used automatically
-  when the Windows display language matches, and can be chosen in
-  Settings › Language.
+- **Russian, Chinese (Simplified), Spanish, German and French interfaces**,
+  with local number, size, percentage and date formatting. Each is used
+  automatically when the Windows display language matches, and can be
+  chosen in Settings › Language.
 
 ## [0.1.1] - 2026-11-15
 
