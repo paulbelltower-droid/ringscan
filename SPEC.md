@@ -27,14 +27,15 @@
 >   `drives`, verbatim paths for every file-system call on scanned items,
 >   stale selections refused (`ItemChanged`), scans kept in memory when
 >   switching drives, a scripted GUI test harness, the "Support RingScan"
->   dialog, and Ukrainian and Russian counts grouped with U+00A0.
+>   dialog, and Ukrainian, Russian and French counts grouped with U+00A0.
 
 A modern take on Steffen Gerlach's *Scanner* 2.13 (2012): a disk usage
 visualizer for Windows built around a sunburst chart (concentric rings, outer
 ring = deeper directory level, arc angle proportional to size).
 
 Goals: single portable `.exe`, no installer, no runtime dependencies, fast
-enough to feel instant on a 2 TB NVMe drive, Ukrainian + Russian + English UI.
+enough to feel instant on a 2 TB NVMe drive; Ukrainian, Russian, Chinese,
+Spanish, German, French and English UI.
 
 ## Feature set
 
@@ -121,7 +122,7 @@ Dependency graph (no cycles):
 ```rust
 pub type NodeId = u32;            pub const NONE: NodeId = u32::MAX;
 pub enum SizeMode { Allocated /*default*/, Logical }
-pub enum Lang { Uk, Ru, En }
+pub enum Lang { Uk, Ru, Zh, Es, De, Fr, En }
 pub mod flags {  // u16 bit set on Node
   DIR, REPARSE /*junction/symlink: listed, not followed*/, COMPRESSED, SPARSE,
   HIDDEN, SYSTEM, ERROR /*could not be (fully) listed*/, CLOUD /*placeholder*/,
@@ -224,6 +225,8 @@ pub struct DriveInfo { letter: char, label: String, fs: String, kind: DriveKind,
 pub fn drives() -> Vec<DriveInfo>;
 pub fn is_elevated() -> bool;  pub fn relaunch_elevated(args: &[String]) -> io::Result<()>;
 pub fn ui_lang_ukrainian() -> bool;  pub fn ui_lang_russian() -> bool;
+pub fn ui_lang_chinese() -> bool;  pub fn ui_lang_spanish() -> bool;
+pub fn ui_lang_german() -> bool;  pub fn ui_lang_french() -> bool;
 pub mod shell { open, reveal, properties, copy_to_clipboard(text),
                 recycle(&[PathBuf]), delete_permanently(&[PathBuf]),
                 empty_recycle_bin(Option<char>), recycle_bin_size(Option<char>) -> (u64, u64),

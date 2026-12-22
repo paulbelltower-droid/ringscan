@@ -11,7 +11,8 @@
 //!   a deleted link's size to a surviving one); [`compressed_size`] — the
 //!   on-disk size of WOF-compressed files;
 //! * [`is_elevated`], [`relaunch_elevated`], [`ui_lang_ukrainian`],
-//!   [`ui_lang_russian`];
+//!   [`ui_lang_russian`], [`ui_lang_chinese`], [`ui_lang_spanish`],
+//!   [`ui_lang_german`], [`ui_lang_french`];
 //! * [`shell`] — open, reveal, properties, clipboard, Recycle Bin, delete;
 //! * [`context_menu`] — the optional "Open in RingScan" Explorer verb (HKCU).
 //!
@@ -74,7 +75,8 @@ pub use dir::{WinEntry, list_dir};
 pub use drives::{DriveInfo, DriveKind, drives, drives_with_timeout};
 pub use links::{LinkedFile, compressed_size, file_by_id, file_id_and_links};
 pub use process::{
-    disable_error_dialogs, is_elevated, relaunch_elevated, ui_lang_russian, ui_lang_ukrainian,
+    disable_error_dialogs, is_elevated, relaunch_elevated, ui_lang_chinese, ui_lang_french,
+    ui_lang_german, ui_lang_russian, ui_lang_spanish, ui_lang_ukrainian,
 };
 pub use volume::Volume;
 

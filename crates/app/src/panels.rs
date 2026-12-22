@@ -719,12 +719,28 @@ fn settings_menu(ui: &mut Ui, inp: &ToolbarIn, st: &mut Settings, out: &mut Tool
                 ui.label(RichText::new(label).color(pal.text_dim).size(12.5));
             };
             row(ui, s.language);
-            ui.horizontal_wrapped(|ui| {
-                ui.selectable_value(&mut st.language, LangPref::Auto, s.lang_auto);
-                ui.selectable_value(&mut st.language, LangPref::Uk, "Українська");
-                ui.selectable_value(&mut st.language, LangPref::Ru, "Русский");
-                ui.selectable_value(&mut st.language, LangPref::En, "English");
-            });
+            let languages = [
+                (LangPref::Auto, s.lang_auto),
+                (LangPref::Uk, "Українська"),
+                (LangPref::Ru, "Русский"),
+                (LangPref::Zh, "中文"),
+                (LangPref::Es, "Español"),
+                (LangPref::De, "Deutsch"),
+                (LangPref::Fr, "Français"),
+                (LangPref::En, "English"),
+            ];
+            let current = languages
+                .iter()
+                .find(|(pref, _)| *pref == st.language)
+                .map_or(s.lang_auto, |(_, name)| *name);
+            egui::ComboBox::from_id_salt("language-menu")
+                .selected_text(current)
+                .width(220.0)
+                .show_ui(ui, |ui| {
+                    for (pref, name) in languages {
+                        ui.selectable_value(&mut st.language, pref, name);
+                    }
+                });
             ui.add_space(4.0);
             row(ui, s.theme);
             ui.horizontal(|ui| {

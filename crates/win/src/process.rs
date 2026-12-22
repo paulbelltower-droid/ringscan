@@ -50,6 +50,42 @@ pub fn ui_lang_russian() -> bool {
     false
 }
 
+/// Whether the user's Windows display language is Chinese
+/// (`GetUserDefaultUILanguage`, primary language `LANG_CHINESE`).
+pub fn ui_lang_chinese() -> bool {
+    #[cfg(windows)]
+    return imp::ui_lang_chinese();
+    #[cfg(not(windows))]
+    false
+}
+
+/// Whether the user's Windows display language is Spanish
+/// (`GetUserDefaultUILanguage`, primary language `LANG_SPANISH`).
+pub fn ui_lang_spanish() -> bool {
+    #[cfg(windows)]
+    return imp::ui_lang_spanish();
+    #[cfg(not(windows))]
+    false
+}
+
+/// Whether the user's Windows display language is German
+/// (`GetUserDefaultUILanguage`, primary language `LANG_GERMAN`).
+pub fn ui_lang_german() -> bool {
+    #[cfg(windows)]
+    return imp::ui_lang_german();
+    #[cfg(not(windows))]
+    false
+}
+
+/// Whether the user's Windows display language is French
+/// (`GetUserDefaultUILanguage`, primary language `LANG_FRENCH`).
+pub fn ui_lang_french() -> bool {
+    #[cfg(windows)]
+    return imp::ui_lang_french();
+    #[cfg(not(windows))]
+    false
+}
+
 /// Turns off the system's critical-error and open-file dialogs for the whole
 /// process (`SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX)`),
 /// so touching an empty card reader or a dead drive fails with an error
@@ -110,7 +146,9 @@ mod imp {
     use windows_sys::Win32::System::Diagnostics::Debug::{
         SEM_FAILCRITICALERRORS, SEM_NOOPENFILEERRORBOX, SetErrorMode,
     };
-    use windows_sys::Win32::System::SystemServices::{LANG_RUSSIAN, LANG_UKRAINIAN};
+    use windows_sys::Win32::System::SystemServices::{
+        LANG_CHINESE, LANG_FRENCH, LANG_GERMAN, LANG_RUSSIAN, LANG_SPANISH, LANG_UKRAINIAN,
+    };
     use windows_sys::Win32::System::Threading::{
         GetCurrentProcess, GetCurrentProcessId, OpenProcessToken,
     };
@@ -157,6 +195,30 @@ mod imp {
         // SAFETY: plain FFI call.
         let lang = unsafe { GetUserDefaultUILanguage() };
         u32::from(lang & 0x3FF) == LANG_RUSSIAN
+    }
+
+    pub(super) fn ui_lang_chinese() -> bool {
+        // SAFETY: plain FFI call.
+        let lang = unsafe { GetUserDefaultUILanguage() };
+        u32::from(lang & 0x3FF) == LANG_CHINESE
+    }
+
+    pub(super) fn ui_lang_spanish() -> bool {
+        // SAFETY: plain FFI call.
+        let lang = unsafe { GetUserDefaultUILanguage() };
+        u32::from(lang & 0x3FF) == LANG_SPANISH
+    }
+
+    pub(super) fn ui_lang_german() -> bool {
+        // SAFETY: plain FFI call.
+        let lang = unsafe { GetUserDefaultUILanguage() };
+        u32::from(lang & 0x3FF) == LANG_GERMAN
+    }
+
+    pub(super) fn ui_lang_french() -> bool {
+        // SAFETY: plain FFI call.
+        let lang = unsafe { GetUserDefaultUILanguage() };
+        u32::from(lang & 0x3FF) == LANG_FRENCH
     }
 
     pub(super) fn disable_error_dialogs() {
@@ -302,7 +364,15 @@ mod tests {
         let elevated = is_elevated();
         let uk = ui_lang_ukrainian();
         let ru = ui_lang_russian();
-        eprintln!("is_elevated = {elevated}, ui_lang_ukrainian = {uk}, ui_lang_russian = {ru}");
+        let zh = ui_lang_chinese();
+        let es = ui_lang_spanish();
+        let de = ui_lang_german();
+        let fr = ui_lang_french();
+        eprintln!(
+            "is_elevated = {elevated}, ui_lang_ukrainian = {uk}, ui_lang_russian = {ru}, \
+             ui_lang_chinese = {zh}, ui_lang_spanish = {es}, ui_lang_german = {de}, \
+             ui_lang_french = {fr}"
+        );
         disable_error_dialogs();
     }
 }

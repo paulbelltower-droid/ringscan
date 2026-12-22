@@ -41,6 +41,10 @@ impl App {
                     self.settings.language = match l.as_str() {
                         "uk" => LangPref::Uk,
                         "ru" => LangPref::Ru,
+                        "zh" => LangPref::Zh,
+                        "es" => LangPref::Es,
+                        "de" => LangPref::De,
+                        "fr" => LangPref::Fr,
                         "en" => LangPref::En,
                         _ => LangPref::Auto,
                     }

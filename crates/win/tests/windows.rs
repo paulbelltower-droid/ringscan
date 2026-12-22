@@ -719,6 +719,26 @@ fn process_info_matches_system_tools() {
         lang.trim().starts_with("ru"),
         "display language {lang:?}"
     );
+    assert_eq!(
+        ringscan_win::ui_lang_chinese(),
+        lang.trim().starts_with("zh"),
+        "display language {lang:?}"
+    );
+    assert_eq!(
+        ringscan_win::ui_lang_spanish(),
+        lang.trim().starts_with("es"),
+        "display language {lang:?}"
+    );
+    assert_eq!(
+        ringscan_win::ui_lang_german(),
+        lang.trim().starts_with("de"),
+        "display language {lang:?}"
+    );
+    assert_eq!(
+        ringscan_win::ui_lang_french(),
+        lang.trim().starts_with("fr"),
+        "display language {lang:?}"
+    );
     eprintln!("elevated = {elevated}, display language = {}", lang.trim());
 }
 

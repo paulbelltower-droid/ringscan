@@ -5,8 +5,9 @@ The RingScan window: a sunburst of a drive, a folder or the whole PC
 ∝ size), with a drive sidebar, a toolbar, a details panel and a status bar.
 Built on eframe/egui 0.37 (wgpu on Direct3D 12, 4× MSAA), Windows 11 look
 (Segoe UI Variable, Segoe Fluent Icons, light/dark following the system),
- Ukrainian, Russian and English. Scanning and file operations come from
-`ringscan-engine`, OS integration from `ringscan-win`.
+Ukrainian, Russian, Chinese, Spanish, German, French and English. Scanning
+and file operations come from `ringscan-engine`, OS integration from
+`ringscan-win`.
 
 ## Command line
 
@@ -285,7 +286,7 @@ prompt).
 | `move @probe`, `click @probe [button]`, `dblclick @probe` | pointer at a probe point: `@dir`, `@file`, `@free`, `@rest`, `@center`, `@extension` (the widest extension above a virtual leaf), `@support` (the sidebar link), `@choose-folder`, `@recycle-bin`, `@ok` / `@cancel` while a confirmation is open, `@jar`, `@copy-usdt`, `@copy-btc`, `@donate-page`, `@close` while the Support dialog is open (links are logged, never opened, in scripts) |
 | `key <Name> [ctrl] [shift] [alt]`, `type <text>` | keyboard (egui key names: `Escape`, `F5`, `Delete`, `ArrowLeft`, `C`, ...) |
 | `shot <file.png>` | screenshot (the script waits until it is written) |
-| `lang uk\|ru\|en\|auto`, `theme light\|dark\|system`, `colors folders\|types\|age`, `tab 0..2` | settings |
+| `lang uk\|ru\|zh\|es\|de\|fr\|en\|auto`, `theme light\|dark\|system`, `colors folders\|types\|age`, `tab 0..2` | settings |
 | `set min-arc <deg>`, `set rings auto\|<n>` (`set depth <n>` = fixed), `set free on\|off`, `set size disk\|logical`, `set panels on\|off` | more settings |
 | `zoom <path>` / `select <path>` | focus a folder (`/` = root) / select a node (then `key Delete` asks to recycle it) |
 | `scan <path>` / `drive <X>` / `this-pc` | what "Choose folder…" does with that folder / a click on that drive card / on "This PC" (switch to a scan in memory, or scan) |

@@ -107,14 +107,22 @@ pub fn drives() -> Vec<DriveInfo> {
         .collect()
 }
 
-/// The Windows display language as a UI language: Ukrainian, Russian or
-/// English (`GetUserDefaultUILanguage`). Other display languages fall back to
-/// English.
+/// The Windows display language as a UI language: Ukrainian, Russian,
+/// Chinese, Spanish, German, French or English (`GetUserDefaultUILanguage`).
+/// Other display languages fall back to English.
 pub fn ui_lang() -> ringscan_core::Lang {
     if ringscan_win::ui_lang_ukrainian() {
         ringscan_core::Lang::Uk
     } else if ringscan_win::ui_lang_russian() {
         ringscan_core::Lang::Ru
+    } else if ringscan_win::ui_lang_chinese() {
+        ringscan_core::Lang::Zh
+    } else if ringscan_win::ui_lang_spanish() {
+        ringscan_core::Lang::Es
+    } else if ringscan_win::ui_lang_german() {
+        ringscan_core::Lang::De
+    } else if ringscan_win::ui_lang_french() {
+        ringscan_core::Lang::Fr
     } else {
         ringscan_core::Lang::En
     }

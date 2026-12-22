@@ -47,6 +47,10 @@ pub enum LangPref {
     Auto,
     Uk,
     Ru,
+    Zh,
+    Es,
+    De,
+    Fr,
     En,
 }
 
@@ -235,6 +239,10 @@ impl Settings {
         match self.language {
             LangPref::Uk => Lang::Uk,
             LangPref::Ru => Lang::Ru,
+            LangPref::Zh => Lang::Zh,
+            LangPref::Es => Lang::Es,
+            LangPref::De => Lang::De,
+            LangPref::Fr => Lang::Fr,
             LangPref::En => Lang::En,
             LangPref::Auto => os,
         }
@@ -264,18 +272,30 @@ mod tests {
         let mut s = Settings::default();
         assert_eq!(s.lang(Lang::Uk), Lang::Uk);
         assert_eq!(s.lang(Lang::Ru), Lang::Ru);
+        assert_eq!(s.lang(Lang::Zh), Lang::Zh);
+        assert_eq!(s.lang(Lang::Es), Lang::Es);
+        assert_eq!(s.lang(Lang::De), Lang::De);
+        assert_eq!(s.lang(Lang::Fr), Lang::Fr);
         assert_eq!(s.lang(Lang::En), Lang::En);
         s.language = LangPref::Ru;
         assert_eq!(s.lang(Lang::En), Lang::Ru);
         s.language = LangPref::Uk;
         assert_eq!(s.lang(Lang::Ru), Lang::Uk);
+        s.language = LangPref::Zh;
+        assert_eq!(s.lang(Lang::En), Lang::Zh);
+        s.language = LangPref::Es;
+        assert_eq!(s.lang(Lang::Zh), Lang::Es);
+        s.language = LangPref::De;
+        assert_eq!(s.lang(Lang::Es), Lang::De);
+        s.language = LangPref::Fr;
+        assert_eq!(s.lang(Lang::De), Lang::Fr);
         s.language = LangPref::En;
         assert_eq!(s.lang(Lang::Ru), Lang::En);
         // The choice survives saving and loading.
-        s.language = LangPref::Ru;
+        s.language = LangPref::Fr;
         let saved = serde_json::to_string(&s).unwrap();
         let loaded: Settings = serde_json::from_str(&saved).unwrap();
-        assert_eq!(loaded.language, LangPref::Ru);
+        assert_eq!(loaded.language, LangPref::Fr);
     }
 
     #[test]
