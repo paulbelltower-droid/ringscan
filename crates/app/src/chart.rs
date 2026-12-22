@@ -68,18 +68,17 @@
 //!
 //! # Extensions
 //!
-//! The arcs in [`ChartModel::extended`] (every leaf below the deepest ring)
-//! also fill the wedge above them, from their ring's outer edge to the outer
-//! edge of the deepest ring, so the sunburst is a complete disc rather than
-//! a disc with gaps above files and shallow branches. Leaves continue with
-//! their own fill (a "smaller items" group keeps its stripes); unaccounted
-//! and reserved space get a faint tint of their color with diagonal hatching
-//! ("cannot be attributed"), and free space the same near-transparent fill
-//! as its own arc. The extensions are ordinary [`DrawArc`]s in the same
-//! mesh; during a zoom their outer radius is interpolated between the two
-//! charts' outer edges like every ring boundary. Hatch lines are clipped
-//! analytically to the sector (inset like the fill), so the hairlines
-//! between neighbours stay clean.
+//! The arcs in [`ChartModel::extended`] (real leaves below the deepest ring,
+//! not "smaller items" groups) also fill the wedge above them, from their
+//! ring's outer edge to the outer edge of the deepest ring, so files and
+//! shallow branches do not leave empty wedges. They continue with their own
+//! fill; unaccounted and reserved space get a faint tint of their color with
+//! diagonal hatching ("cannot be attributed"), and free space the same
+//! near-transparent fill as its own arc. The extensions are ordinary
+//! [`DrawArc`]s in the same mesh; during a zoom their outer radius is
+//! interpolated between the two charts' outer edges like every ring
+//! boundary. Hatch lines are clipped analytically to the sector (inset like
+//! the fill), so the hairlines between neighbours stay clean.
 
 use std::borrow::Cow;
 use std::cell::OnceCell;

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-22
+
+### Changed
+
+- "Smaller items" groups are no longer extended to the outer edge. Only
+  files, empty folders and virtual leaves (unaccounted, reserved and free
+  space) fill the rings above them. This keeps the chart's size/depth
+  outline instead of turning the whole disc grey.
+
 ## [0.1.3] - 2026-12-22
 
 ### Fixed

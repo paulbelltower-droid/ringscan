@@ -179,27 +179,28 @@ Design decisions made during integration:
   Windows": the storage reserve and NTFS reservations, no files in it,
   with its own tooltip note) next to `<unaccounted>` (what the scan could
   not see); both use the unaccounted color.
-* **Extensions.** Every leaf below the deepest ring — a file, an empty
-  folder, a "smaller items" group or a virtual leaf such as
-  `<unaccounted>`, `<reserved by Windows>` or `<free space>` — fills the
-  wedge above it out to the outer edge of the deepest ring. This keeps the
-  sunburst a complete disc instead of leaving empty wedges above shallow
-  branches. Ordinary leaves continue with their own fill (a "smaller
-  items" group keeps its stripes); virtual leaves keep their special
-  styles: a faint tint of the unaccounted color with diagonal hatching
-  (1 pt lines 6 pt apart, clipped analytically to the sector inside its
-  hairline insets, anchored to the chart center so they do not crawl
-  during a zoom), or for free space the free arc's own near-transparent
-  fill (light theme) or an opaque fill ~12 levels over the background
-  (dark theme, where the near-transparent one read as a void). The model
-  lists the extended arcs (`ChartModel::extended`); their extensions are
-  extra `DrawArc`s in the cached mesh, and during a zoom their outer radius
-  is interpolated between the two charts' outer edges. Hovering the
-  extension shows the node's tooltip and outlines the whole wedge
-  (`ChartModel::hit_any` falls back to `hit_extension`); clicking it
-  selects the node like a click on its arc. A name is placed whole in the
-  arc's ring or else whole in the extension, and only shortened when
-  neither has room for it. The File types and Age legends get a hatched
+* **Extensions.** A real leaf below the deepest ring — a file, an empty
+  folder or a virtual leaf such as `<unaccounted>`, `<reserved by Windows>`
+  or `<free space>` — fills the wedge above it out to the outer edge of the
+  deepest ring. This removes empty wedges above files and shallow branches
+  without making the chart a solid disc: a "smaller items" group is *not*
+  extended, because it stands for many tiny entries and its extensions
+  would paint a grey band around most of the outer rings. Ordinary leaves
+  continue with their own fill; virtual leaves keep their special styles:
+  a faint tint of the unaccounted color with diagonal hatching (1 pt lines
+  6 pt apart, clipped analytically to the sector inside its hairline
+  insets, anchored to the chart center so they do not crawl during a
+  zoom), or for free space the free arc's own near-transparent fill (light
+  theme) or an opaque fill ~12 levels over the background (dark theme,
+  where the near-transparent one read as a void). The model lists the
+  extended arcs (`ChartModel::extended`); their extensions are extra
+  `DrawArc`s in the cached mesh, and during a zoom their outer radius is
+  interpolated between the two charts' outer edges. Hovering the extension
+  shows the node's tooltip and outlines the whole wedge
+  (`ChartModel::hit_any` falls back to `hit_extension`); clicking it selects
+  the node like a click on its arc. A name is placed whole in the arc's
+  ring or else whole in the extension, and only shortened when neither has
+  room for it. The File types and Age legends get a hatched
   "Unaccounted / reserved" row while such a wedge is on the chart.
 * **Scans in memory.** Leaving a scan (another drive, "This PC", a
   folder) keeps it, with its focus, back stack and selection, in a

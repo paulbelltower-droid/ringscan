@@ -19,14 +19,15 @@
 //!
 //! # Extensions
 //!
-//! Every leaf arc — a file, an empty folder, a "smaller items" group or a
-//! virtual leaf such as `<unaccounted>`, `<reserved by Windows>` or
-//! `<free space>` — is *extended* outward: the renderer fills the wedge from
-//! the leaf's ring up to the outer edge of the deepest ring
-//! ([`ChartModel::extended`]). This keeps the sunburst a complete disc
-//! instead of leaving empty wedges above files and shallow branches, and hit
-//! testing maps the extension back to the leaf
-//! ([`ChartModel::hit_extension`]). The special virtual leaves keep their
+//! Real leaf arcs — files, empty folders and virtual leaves such as
+//! `<unaccounted>`, `<reserved by Windows>` or `<free space>` — are
+//! *extended* outward: the renderer fills the wedge from the leaf's ring up
+//! to the outer edge of the deepest ring ([`ChartModel::extended`]), so files
+//! and shallow branches do not leave empty wedges. A "smaller items" group
+//! is deliberately *not* extended: it stands for many tiny entries, and
+//! extending it would put a grey band around most of the chart and hide its
+//! size/depth outline. Hit testing maps an extension back to the leaf
+//! ([`ChartModel::hit_extension`]). Virtual leaves keep their
 //! hatched/outlined style so they still read as space without files.
 
 use std::collections::{HashMap, HashSet};
@@ -163,7 +164,8 @@ pub struct ChartModel {
     pub center: Center,
     /// Indices of the arcs drawn with an extension up to the outer edge
     /// of ring [`ChartModel::depth`] (see [Extensions](self#extensions)):
-    /// the leaves below the deepest ring. Sorted by index.
+    /// real leaves below the deepest ring, not "smaller items" groups.
+    /// Sorted by index.
     pub extended: Vec<u32>,
     by_node: HashMap<NodeId, u32>,
 }
@@ -313,7 +315,7 @@ impl ChartModel {
         let extended = arcs
             .iter()
             .enumerate()
-            .filter(|(i, a)| a.depth < layout.depth && !has_child[*i])
+            .filter(|(i, a)| a.depth < layout.depth && !has_child[*i] && !a.is_rest())
             .map(|(i, _)| i as u32)
             .collect();
 
@@ -384,8 +386,11 @@ impl ChartModel {
         }
         // A leaf is the deepest arc of its angular slice. If there is no
         // ordinary arc on `depth`, walk the rings inward to the first one:
-        // it cannot have children, or they would be on the next ring.
-        (1..depth).rev().find_map(|d| self.hit(a, d))
+        // it cannot have children, or they would be on the next ring. A
+        // "smaller items" group is not extended, so it ends the walk with
+        // no hit.
+        let leaf = (1..depth).rev().find_map(|d| self.hit(a, d))?;
+        self.has_extension(leaf).then_some(leaf)
     }
 
     /// Is arc `i` drawn with an extension?
@@ -718,11 +723,12 @@ mod tests {
     }
 
     #[test]
-    fn extensions_fill_every_gap() {
+    fn extensions_are_only_real_leaves() {
         let tree = synth::this_pc(9, 20_000);
         let m = ChartModel::build(&tree, key(&tree, 0, ColorMode::Folders), None, &NAMES);
         assert!(m.depth() > 2);
-        // Every leaf below the deepest ring is extended, and nothing else.
+        // Every real leaf below the deepest ring is extended, and nothing
+        // else. "Smaller items" groups are deliberately left out.
         let mut has_child = vec![false; m.arcs.len()];
         for a in &m.arcs {
             if a.parent != NO_PARENT {
@@ -730,7 +736,10 @@ mod tests {
             }
         }
         let want: Vec<u32> = (0..m.arcs.len() as u32)
-            .filter(|&i| m.arcs[i as usize].depth < m.depth() && !has_child[i as usize])
+            .filter(|&i| {
+                let a = &m.arcs[i as usize];
+                a.depth < m.depth() && !has_child[i as usize] && !a.is_rest()
+            })
             .collect();
         assert_eq!(m.extended, want);
         // Unaccounted and free space of both drives and C:'s reserved space
@@ -746,27 +755,21 @@ mod tests {
             .collect();
         assert_eq!(names.iter().filter(|n| *n == NAMES.reserved).count(), 1);
         assert_eq!(names.iter().filter(|n| *n == NAMES.unaccounted).count(), 2);
-        // At every ring the ordinary arcs plus the extensions cover the
-        // circle; the only gaps left are a directory's own (index) size,
-        // which the layout keeps at the end of its span.
-        for d in 1..=m.depth() {
-            let mut cover: Vec<(f32, f32)> = m
-                .arcs
-                .iter()
-                .enumerate()
-                .filter_map(|(i, a)| {
-                    ((a.depth == d) || (a.depth < d && m.has_extension(i))).then_some((a.a0, a.a1))
-                })
-                .collect();
-            cover.sort_by(|x, y| x.0.total_cmp(&y.0));
-            let mut end = 0.0f32;
-            for (a0, a1) in cover {
-                let gap = a0 - end;
-                assert!(gap >= -1e-4, "ring {d}: overlap at {end} before {a0}");
-                assert!(gap < 0.01, "ring {d}: gap {gap} at {end} before {a0}");
-                end = a1;
-            }
-            assert!((end - TAU).abs() < 0.01, "ring {d}: ends at {end}");
+        // A "smaller items" group stays at its own ring: no extension and
+        // no hit in the rings above it.
+        let rests: Vec<usize> = m
+            .arcs
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| a.is_rest() && a.depth < m.depth())
+            .map(|(i, _)| i)
+            .collect();
+        assert!(!rests.is_empty());
+        for i in rests {
+            let a = &m.arcs[i];
+            assert!(!m.has_extension(i));
+            assert_eq!(m.hit_extension(a.mid(), a.depth + 1), None);
+            assert_eq!(m.hit_extension(a.mid(), m.depth()), None);
         }
         // A leaf's own ring is a plain hit; every ring above maps to the
         // leaf through its extension.
@@ -789,7 +792,10 @@ mod tests {
         // Every ordinary arc still wins where it is.
         for (i, a) in m.arcs.iter().enumerate() {
             assert_eq!(m.hit_any(a.mid(), a.depth), Some(i));
-            assert_eq!(m.has_extension(i), !has_child[i] && a.depth < m.depth());
+            assert_eq!(
+                m.has_extension(i),
+                !has_child[i] && a.depth < m.depth() && !a.is_rest()
+            );
             if has_child[i] {
                 assert!(!m.has_extension(i));
             }
