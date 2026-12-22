@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-22
+
+### Fixed
+
+- The sunburst now fills its disc: leaf arcs (files, empty folders and
+  "smaller items" groups) extend to the outer edge instead of leaving
+  empty wedges above them.
+
 ## [0.1.2] - 2026-12-22
 
 ### Added

@@ -148,7 +148,7 @@ With synthetic data (`--demo`, `--perf-tree`) every file action and
 | `chart.rs` | geometry, tessellation into one mesh, hatched extensions of virtual leaves, labels, zoom transition, center disc, legends |
 | `colors.rs` | OKLCH palettes for the three color modes and the special arcs |
 | `panels.rs`, `details.rs`, `dialogs.rs`, `widgets.rs` | sidebar, toolbar, status bar, right panel, confirmations, toasts, custom widgets |
-| `theme.rs`, `i18n.rs`, `settings.rs` | fonts/styles, all strings (uk + en) and number/plural helpers, persisted settings and their one-time migrations |
+| `theme.rs`, `i18n.rs`, `settings.rs` | fonts/styles, all strings (uk, ru, zh, es, de, fr, en) and number/plural helpers, persisted settings and their one-time migrations |
 | `support.rs` | donation channels, QR codes, the "Support RingScan" dialog |
 | `jobs.rs` | background queries (largest files, file types, search, folder contents) |
 | `harness.rs` | `--script` parsing and input injection |
@@ -179,20 +179,22 @@ Design decisions made during integration:
   Windows": the storage reserve and NTFS reservations, no files in it,
   with its own tooltip note) next to `<unaccounted>` (what the scan could
   not see); both use the unaccounted color.
-* **Extensions.** A leaf leaves the rings above it empty, which is fine
-  for a file but made `<unaccounted>` (up to ~9 % of a system drive when
-  not elevated) and `<reserved by Windows>` look like holes in the chart.
-  These virtual leaves, and `<free space>` when it is drawn, also fill the
-  wedge above them out to the outer edge of the deepest ring: a faint tint
-  of the unaccounted color with diagonal hatching (1 pt lines 6 pt apart,
-  clipped analytically to the sector inside its hairline insets, anchored
-  to the chart center so they do not crawl during a zoom), or for free
-  space the free arc's own near-transparent fill (light theme) or an
-  opaque fill ~12 levels over the background (dark theme, where the
-  near-transparent one read as a void). The model lists the extended arcs
-  (`ChartModel::extended`, a handful); their extensions are extra
-  `DrawArc`s in the cached mesh, and during a zoom their outer radius is
-  interpolated between the two charts' outer edges. Hovering the
+* **Extensions.** Every leaf below the deepest ring — a file, an empty
+  folder, a "smaller items" group or a virtual leaf such as
+  `<unaccounted>`, `<reserved by Windows>` or `<free space>` — fills the
+  wedge above it out to the outer edge of the deepest ring. This keeps the
+  sunburst a complete disc instead of leaving empty wedges above shallow
+  branches. Ordinary leaves continue with their own fill (a "smaller
+  items" group keeps its stripes); virtual leaves keep their special
+  styles: a faint tint of the unaccounted color with diagonal hatching
+  (1 pt lines 6 pt apart, clipped analytically to the sector inside its
+  hairline insets, anchored to the chart center so they do not crawl
+  during a zoom), or for free space the free arc's own near-transparent
+  fill (light theme) or an opaque fill ~12 levels over the background
+  (dark theme, where the near-transparent one read as a void). The model
+  lists the extended arcs (`ChartModel::extended`); their extensions are
+  extra `DrawArc`s in the cached mesh, and during a zoom their outer radius
+  is interpolated between the two charts' outer edges. Hovering the
   extension shows the node's tooltip and outlines the whole wedge
   (`ChartModel::hit_any` falls back to `hit_extension`); clicking it
   selects the node like a click on its arc. A name is placed whole in the

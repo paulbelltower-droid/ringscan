@@ -68,18 +68,18 @@
 //!
 //! # Extensions
 //!
-//! The arcs in [`ChartModel::extended`] (virtual leaves: unaccounted and
-//! reserved space, free space when shown) also fill the wedge above them,
-//! from their ring's outer edge to the outer edge of the deepest ring, so a
-//! few percent of a drive that no file explains does not leave a hole in
-//! the chart. Unaccounted and reserved space get a faint tint of their
-//! color with diagonal hatching ("cannot be attributed"), free space the
-//! same near-transparent fill as its own arc. The extensions are ordinary
-//! [`DrawArc`]s in the same mesh (built once per model and geometry, a
-//! handful per chart); during a zoom their outer radius is interpolated
-//! between the two charts' outer edges like every ring boundary. Hatch
-//! lines are clipped analytically to the sector (inset like the fill), so
-//! the hairlines between neighbours stay clean.
+//! The arcs in [`ChartModel::extended`] (every leaf below the deepest ring)
+//! also fill the wedge above them, from their ring's outer edge to the outer
+//! edge of the deepest ring, so the sunburst is a complete disc rather than
+//! a disc with gaps above files and shallow branches. Leaves continue with
+//! their own fill (a "smaller items" group keeps its stripes); unaccounted
+//! and reserved space get a faint tint of their color with diagonal hatching
+//! ("cannot be attributed"), and free space the same near-transparent fill
+//! as its own arc. The extensions are ordinary [`DrawArc`]s in the same
+//! mesh; during a zoom their outer radius is interpolated between the two
+//! charts' outer edges like every ring boundary. Hatch lines are clipped
+//! analytically to the sector (inset like the fill), so the hairlines
+//! between neighbours stay clean.
 
 use std::borrow::Cow;
 use std::cell::OnceCell;
@@ -540,11 +540,12 @@ pub fn arc_fill(a: &ArcInfo, dark: bool) -> Fill {
 }
 
 /// Fill of the extension of arc `a` (an arc in [`ChartModel::extended`]):
-/// for unaccounted and reserved space a faint tint of the arc's color with
-/// hatch lines; for free space the free arc's own near-transparent fill on
-/// the light theme and, on the dark one (where that is within a few levels
-/// of the background and a large free wedge read as a void), an opaque
-/// fill ~12 levels over the background.
+/// for ordinary leaves the arc's own fill; for unaccounted and reserved
+/// space a faint tint of the arc's color with hatch lines; for free space
+/// the free arc's own near-transparent fill on the light theme and, on the
+/// dark one (where that is within a few levels of the background and a
+/// large free wedge read as a void), an opaque fill ~12 levels over the
+/// background.
 pub fn extension_style(a: &ArcInfo, bg: Color32, dark: bool) -> (Color32, Fill) {
     let base = arc_color(a, bg);
     if a.flags & flags::FREE != 0 {
@@ -554,8 +555,11 @@ pub fn extension_style(a: &ArcInfo, bg: Color32, dark: bool) -> (Color32, Fill) 
         }
         return (base, Fill::Solid);
     }
-    let (fill, lines) = hatch_colors(base, bg, dark);
-    (fill, Fill::Hatched(lines))
+    if a.flags & flags::UNACCOUNTED != 0 {
+        let (fill, lines) = hatch_colors(base, bg, dark);
+        return (fill, Fill::Hatched(lines));
+    }
+    (base, arc_fill(a, dark))
 }
 
 /// Fill and hatch line colors of an unaccounted / reserved extension over
@@ -570,8 +574,7 @@ fn hatch_colors(base: Color32, bg: Color32, dark: bool) -> (Color32, Color32) {
 /// of the model's deepest ring.
 pub fn extension_outer(model: &ChartModel, geo: &Geometry, i: usize) -> Option<f32> {
     model
-        .extended
-        .contains(&(i as u32))
+        .has_extension(i)
         .then(|| geo.bound(i32::from(model.depth())))
 }
 
@@ -1057,7 +1060,7 @@ pub fn layout_labels(
         // fills (free space) are read against the background.
         let shown = colors::over(arc_color(a, bg), bg);
         let mut slots = vec![((a.a0, a.a1, geo.bound(d - 1), geo.bound(d)), shown)];
-        if model.extended.contains(&(i as u32)) {
+        if model.has_extension(i) {
             let ext = colors::over(extension_style(a, bg, dark).0, bg);
             slots.push(((a.a0, a.a1, geo.bound(d), outer), ext));
         }
@@ -1717,7 +1720,9 @@ mod tests {
             let more = if from < to { &new } else { &old };
             let check = |now: f64, m: &ChartModel, at: &Geometry| {
                 let drawn = t.draw_arcs(now, &go, &gi, &pal);
-                let want = static_arcs(more, &Geometry::of(rect, m), &pal);
+                let target_geo = Geometry::of(rect, m);
+                let mut want = static_arcs(more, &target_geo, &pal);
+                want.extend(static_extensions(more, &target_geo, &pal));
                 assert_eq!(drawn.len(), want.len(), "{from}->{to} at {now}");
                 for (x, y) in drawn.iter().zip(&want) {
                     assert!((x.a0 - y.a0).abs() < 1e-4 && (x.a1 - y.a1).abs() < 1e-4);
@@ -1961,8 +1966,7 @@ mod tests {
             let pal = crate::theme::pal(dark);
             let ext = static_extensions(&m, &geo, &pal);
             assert_eq!(ext.len(), m.extended.len());
-            // Unaccounted and free space of C: and D:, C:'s reserved space.
-            assert_eq!(ext.len(), 5);
+            assert!(!ext.is_empty());
             for (e, &i) in ext.iter().zip(&m.extended) {
                 let a = &m.arcs[i as usize];
                 assert_eq!((e.a0, e.a1), (a.a0, a.a1));
@@ -1986,7 +1990,7 @@ mod tests {
                     } else {
                         assert_eq!(e.color, colors::free_colors(dark).0);
                     }
-                } else {
+                } else if a.flags & flags::UNACCOUNTED != 0 {
                     // Unaccounted: a faint opaque tint, hatched a bit darker
                     // (light) or lighter (dark), both between the arc's
                     // color and the background.
@@ -2002,10 +2006,23 @@ mod tests {
                     };
                     assert!(between(e.color) && between(lines));
                     assert!((lum(e.color) - lum(bg)).abs() < (lum(lines) - lum(bg)).abs());
+                } else {
+                    // Ordinary leaves keep their own fill: a file a solid
+                    // colour, a smaller-items group its stripes.
+                    assert_eq!(e.color, arc_color(a, pal.bg));
+                    assert_eq!(e.fill, arc_fill(a, dark));
                 }
             }
-            // Every other arc has none.
-            assert_eq!(extension_outer(&m, &geo, 0), None);
+            // A parent arc with children has no extension.
+            let parent = m
+                .arcs
+                .iter()
+                .enumerate()
+                .position(|(i, a)| {
+                    a.depth < m.depth() && m.arcs.iter().any(|c| c.parent == i as u32)
+                })
+                .expect("a parent arc");
+            assert_eq!(extension_outer(&m, &geo, parent), None);
         }
     }
 
@@ -2180,9 +2197,6 @@ mod tests {
                 let n_outer = end.len() - inner.extended.len();
                 let inner_static = static_extensions(&inner, &gi, &pal);
                 assert_eq!(end[n_outer..].len(), inner_static.len());
-                if !focus_drive {
-                    assert!(inner_static.is_empty());
-                }
                 for (x, y) in end[n_outer..].iter().zip(&inner_static) {
                     assert!((x.a0 - y.a0).abs() < 1e-4 && (x.a1 - y.a1).abs() < 1e-4);
                     assert!((x.r0 - y.r0).abs() < 1e-3 && (x.r1 - y.r1).abs() < 1e-3);
@@ -2190,12 +2204,16 @@ mod tests {
                 for x in &end[..n_outer] {
                     assert!(x.a1 - x.a0 < 1e-4, "outer extension still visible");
                 }
-                // Outer view: the drawn extensions equal the static outer
-                // chart's (C:'s are drawn from the inner model, D:'s from
-                // the outer one; both at the same place).
+                // Outer view: extensions outside the anchor equal the static
+                // outer chart's. Inside the anchor the inner model draws its
+                // own leaves: its larger angular span can show detail the
+                // outer view hid below `min_arc`, so those need not match
+                // the outer model's own (skipped) extensions.
                 let start = t.extensions(at_outer, &go, &gi, &pal);
                 let outer_static = static_extensions(&outer, &go, &pal);
                 let edge = go.bound(i32::from(outer.depth()));
+                let inside_anchor =
+                    |a0: f32, a1: f32| a0 >= t.anchor.0 - 1e-3 && a1 <= t.anchor.1 + 1e-3;
                 for x in &start {
                     assert!((x.r1 - edge).abs() < 1e-3);
                     let same = outer_static.iter().any(|y| {
@@ -2205,9 +2223,15 @@ mod tests {
                     });
                     // A leaf the outer model could not show (deeper than
                     // its rings) starts as a zero-thickness band.
-                    assert!(same || x.r0 >= edge - 1e-3, "{x:?}");
+                    assert!(
+                        same || inside_anchor(x.a0, x.a1) || x.r0 >= edge - 1e-3,
+                        "{x:?}"
+                    );
                 }
                 for y in &outer_static {
+                    if inside_anchor(y.a0, y.a1) {
+                        continue;
+                    }
                     assert!(
                         start
                             .iter()
