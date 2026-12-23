@@ -160,7 +160,7 @@ impl App {
     pub(super) fn probe_points(&self) -> Vec<(&'static str, Pos2)> {
         let m = &self.model;
         let geo = Geometry::of(self.chart_rect, m);
-        let rotation = crate::chart::fill_rotation(m, self.chart_rect);
+        let rotation = geo.rotation;
         let point_of = |pred: &dyn Fn(&crate::model::ArcInfo) -> bool| -> Option<Pos2> {
             m.arcs
                 .iter()

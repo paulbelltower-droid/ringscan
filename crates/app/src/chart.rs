@@ -83,10 +83,10 @@
 //!
 //! # Fitting the view
 //!
-//! The layout is made once, then the view is rotated so the midpoint of the
-//! longest (deepest, widest) arc points toward the nearest corner, and scaled
-//! uniformly around the center until the painted content (center disc, arcs
-//! and virtual-leaf extensions) just fits the rectangle. The scale is based
+//! The layout is made once, then the view is rotated to the angle at which
+//! the painted content (center disc, arcs and virtual-leaf extensions) can
+//! be scaled largest inside the rectangle. It is then scaled uniformly and
+//! translated so that content is centered and just fits. The scale is based
 //! on the actual content, not on the full circle, so a chart with empty
 //! wedges can grow larger than its inscribed circle; no segment leaves the
 //! chart area and no individual segment is stretched.
@@ -110,6 +110,11 @@ use crate::theme::Pal;
 pub const MIN_GEOMETRY_RINGS: u8 = 5;
 /// Gap kept between the fitted chart content and the chart rectangle.
 const FIT_MARGIN: f32 = 2.0;
+/// Angular samples used to approximate the painted content's outer
+/// envelope when picking the best-fitting rotation.
+const FIT_ENVELOPE_BINS: usize = 720;
+/// Coarse rotations tried before the local refinement.
+const FIT_ROTATION_STEPS: usize = 24;
 /// Width ratio of consecutive rings.
 const RING_SHRINK: f32 = 0.93;
 /// Target length of one tessellation segment, in points.
@@ -123,6 +128,8 @@ pub struct Geometry {
     pub center: Pos2,
     /// `bounds[0]` = disc radius, `bounds[d]` = outer radius of ring `d`.
     pub bounds: Vec<f32>,
+    /// Rotation applied to the chart's arcs around `center` (radians).
+    pub rotation: f32,
 }
 
 impl Geometry {
@@ -136,8 +143,9 @@ impl Geometry {
     /// The geometry `model` is drawn with: room for its depth, and at
     /// least [`MIN_GEOMETRY_RINGS`] unless it was laid out for fewer rings
     /// (a small chart in Auto, or a fixed count below that), which then
-    /// get the whole radius. It is then rotated and scaled so all painted
-    /// content fits inside `rect` (see the module docs).
+    /// get the whole radius. It is then rotated, scaled and shifted so all
+    /// painted content is centered and fits inside `rect` (see the module
+    /// docs).
     pub fn of(rect: Rect, model: &ChartModel) -> Geometry {
         let reserve = MIN_GEOMETRY_RINGS.min(model.key.params.max_depth);
         let mut geo = Self::exact(rect, model.depth().max(reserve));
@@ -147,27 +155,24 @@ impl Geometry {
         // Fit every painted segment, not an imagined full circle: a chart
         // whose shallow branches leave wedges empty can be larger than the
         // inscribed circle, as long as no arc leaves the rectangle.
-        let rotation = fill_rotation(model, rect);
+        let rotation = best_rotation(model, &geo, rect);
         let Some(bounds) = content_bounds(model, &geo, rotation) else {
             return geo;
         };
-        let hw = (rect.width() * 0.5 - FIT_MARGIN).max(0.0);
-        let hh = (rect.height() * 0.5 - FIT_MARGIN).max(0.0);
-        let mut scale = f32::INFINITY;
-        let mut limit = |extent: f32, room: f32| {
-            if extent > 0.0 {
-                scale = scale.min(room / extent);
-            }
-        };
-        limit(geo.center.x - bounds.min.x, hw);
-        limit(bounds.max.x - geo.center.x, hw);
-        limit(geo.center.y - bounds.min.y, hh);
-        limit(bounds.max.y - geo.center.y, hh);
+        let room_w = (rect.width() - 2.0 * FIT_MARGIN).max(0.0);
+        let room_h = (rect.height() - 2.0 * FIT_MARGIN).max(0.0);
+        let size = bounds.size();
+        let scale = (room_w / size.x.max(f32::EPSILON)).min(room_h / size.y.max(f32::EPSILON));
         if scale.is_finite() && scale > 0.0 {
+            // Center the painted content in the rectangle, not the empty
+            // part of its circle: the bbox can be asymmetric around the
+            // chart center and would otherwise waste room on one side.
+            geo.center += (rect.center() - bounds.center()) * scale;
             for b in &mut geo.bounds {
                 *b *= scale;
             }
         }
+        geo.rotation = rotation;
         geo
     }
 
@@ -188,6 +193,7 @@ impl Geometry {
         Geometry {
             center: rect.center(),
             bounds,
+            rotation: 0.0,
         }
     }
 
@@ -289,50 +295,100 @@ pub fn content_bounds(model: &ChartModel, geo: &Geometry, rotation: f32) -> Opti
     bounds
 }
 
-/// Rotation of the whole chart that puts the midpoint of its longest
-/// (deepest, widest) arc at a corner of `rect`. The corner closest to the
-/// arc's current direction is chosen, so the chart turns as little as
-/// possible. All arcs are rotated by the same angle, so their order and
-/// relative positions stay.
-pub fn fill_rotation(model: &ChartModel, rect: Rect) -> f32 {
-    if rect.width() <= 0.0 || rect.height() <= 0.0 {
+/// Outer radius of the painted content at a fine grid of angles, relative
+/// to the chart center: the center disc radius where no arc reaches and
+/// the largest outer radius of an arc (or its extension) where it does.
+fn radial_envelope(model: &ChartModel, geo: &Geometry) -> Vec<f32> {
+    let n = FIT_ENVELOPE_BINS;
+    let step = TAU / n as f32;
+    let mut env = vec![geo.r0(); n];
+    let mut cover = |a0: f32, a1: f32, radius: f32| {
+        if a1 <= a0 {
+            return;
+        }
+        let first = ((a0 / step).floor() as isize).clamp(0, n as isize - 1) as usize;
+        let last = ((a1 / step).ceil() as isize).clamp(0, n as isize) as usize;
+        for slot in &mut env[first..last] {
+            if radius > *slot {
+                *slot = radius;
+            }
+        }
+    };
+    for (i, a) in model.arcs.iter().enumerate() {
+        let radius = if model.extended.contains(&(i as u32)) {
+            geo.outer()
+        } else {
+            geo.bound(i32::from(a.depth))
+        };
+        cover(a.a0, a.a1, radius);
+    }
+    env
+}
+
+/// Width and height of the rotated radial envelope.
+fn envelope_size(env: &[f32], rotation: f32) -> (f32, f32) {
+    let n = env.len();
+    let step = TAU / n as f32;
+    let (mut min_x, mut max_x) = (f32::INFINITY, f32::NEG_INFINITY);
+    let (mut min_y, mut max_y) = (f32::INFINITY, f32::NEG_INFINITY);
+    for (i, &radius) in env.iter().enumerate() {
+        let angle = (i as f32 + 0.5) * step + rotation;
+        let (s, c) = angle.sin_cos();
+        let x = radius * s;
+        let y = -radius * c;
+        min_x = min_x.min(x);
+        max_x = max_x.max(x);
+        min_y = min_y.min(y);
+        max_y = max_y.max(y);
+    }
+    (max_x - min_x, max_y - min_y)
+}
+
+/// Rotation at which the painted content attains the largest uniform
+/// scale inside `rect` when centered. The longest ray is not anchored to a
+/// corner or side: with a rectangle and the whole chart visible, the
+/// orientation that best matches the content's shape and the rectangle's
+/// aspect decides how large the chart can be.
+fn best_rotation(model: &ChartModel, geo: &Geometry, rect: Rect) -> f32 {
+    if rect.width() <= 0.0 || rect.height() <= 0.0 || model.arcs.is_empty() {
         return 0.0;
     }
-    let longest = model
-        .arcs
-        .iter()
-        .filter(|a| a.depth == model.depth() && !a.is_rest())
-        .max_by(|x, y| x.span().total_cmp(&y.span()))
-        .or_else(|| {
-            model
-                .arcs
-                .iter()
-                .filter(|a| a.depth == model.depth())
-                .max_by(|x, y| x.span().total_cmp(&y.span()))
-        });
-    let Some(longest) = longest else {
-        return 0.0;
+    let env = radial_envelope(model, geo);
+    let room_w = (rect.width() - 2.0 * FIT_MARGIN).max(f32::EPSILON);
+    let room_h = (rect.height() - 2.0 * FIT_MARGIN).max(f32::EPSILON);
+    let scale_at = |rotation: f32| {
+        let (w, h) = envelope_size(&env, rotation);
+        if w <= 0.0 || h <= 0.0 {
+            0.0
+        } else {
+            (room_w / w).min(room_h / h)
+        }
     };
-    // The corners are the farthest points from the center (half the
-    // diagonal), so the longest ray can only stay in a rectangle when it
-    // points at one of them. Angles are clockwise from 12 o'clock.
-    let (hw, hh) = (rect.width() * 0.5, rect.height() * 0.5);
-    let corners = [
-        (-hw).atan2(hh),  // top-left
-        hw.atan2(hh),     // top-right
-        hw.atan2(-hh),    // bottom-right
-        (-hw).atan2(-hh), // bottom-left
-    ];
-    let shortest = |from: f32, to: f32| {
-        let d = (to - from).rem_euclid(TAU);
-        if d > std::f32::consts::PI { d - TAU } else { d }
-    };
-    let mid = longest.mid();
-    corners
-        .into_iter()
-        .map(|corner| shortest(mid, corner))
-        .min_by(|a, b| a.abs().total_cmp(&b.abs()).then_with(|| a.total_cmp(b)))
-        .unwrap_or(0.0)
+    let steps = FIT_ROTATION_STEPS;
+    let mut best = 0.0;
+    let mut best_scale = f32::NEG_INFINITY;
+    for k in 0..steps {
+        let angle = k as f32 * TAU / steps as f32;
+        let scale = scale_at(angle);
+        if scale > best_scale {
+            best = angle;
+            best_scale = scale;
+        }
+    }
+    // Refine around the best coarse sample.
+    let mut step = TAU / steps as f32;
+    for _ in 0..4 {
+        step *= 0.5;
+        for d in [-1.0f32, 1.0] {
+            let angle = best + d * step;
+            let scale = scale_at(angle);
+            if scale > best_scale {
+                best = angle;
+                best_scale = scale;
+            }
+        }
+    }
+    best.rem_euclid(TAU)
 }
 
 /// Range of the automatic ring count ([`auto_rings`]): from the fewest
@@ -1744,8 +1800,7 @@ mod tests {
         let tree = synth::this_pc(7, 4_000);
         let m = ChartModel::build(&tree, key(0, tree.generation()), None, &NAMES);
         let g = Geometry::of(r, &m);
-        let rotation = fill_rotation(&m, r);
-        let content = content_bounds(&m, &g, rotation).unwrap();
+        let content = content_bounds(&m, &g, g.rotation).unwrap();
         // Everything painted stays inside the fit rectangle, and at least
         // one side is tight (the chart uses all the room it can).
         let fit = r.shrink(FIT_MARGIN);
@@ -1753,6 +1808,9 @@ mod tests {
         assert!(content.max.x <= fit.max.x + 1e-3);
         assert!(content.min.y >= fit.min.y - 1e-3);
         assert!(content.max.y <= fit.max.y + 1e-3);
+        // The painted content itself is centered in the rectangle.
+        assert!((content.center().x - r.center().x).abs() < 1e-3);
+        assert!((content.center().y - r.center().y).abs() < 1e-3);
         let tight = |a: f32, b: f32| (a - b).abs() < 1e-3;
         assert!(
             tight(content.min.x, fit.min.x)
@@ -1763,43 +1821,33 @@ mod tests {
     }
 
     #[test]
-    fn longest_ray_is_rotated_to_the_nearest_corner() {
+    fn rotation_uses_the_best_fit_scale() {
         let r = rect(300.0, 220.0);
         let tree = synth::this_pc(7, 4_000);
         let m = ChartModel::build(&tree, key(0, tree.generation()), None, &NAMES);
-        let longest = m
-            .arcs
-            .iter()
-            .filter(|a| a.depth == m.depth() && !a.is_rest())
-            .max_by(|x, y| x.span().total_cmp(&y.span()))
-            .unwrap();
-        let rot = fill_rotation(&m, r);
         let g = Geometry::of(r, &m);
-        let mid = longest.mid();
-        let signed = |to: f32| {
-            let d = (to - mid).rem_euclid(TAU);
-            if d > std::f32::consts::PI { d - TAU } else { d }
+        let base = Geometry::exact(
+            r,
+            m.depth()
+                .max(MIN_GEOMETRY_RINGS.min(m.key.params.max_depth)),
+        );
+        let env = radial_envelope(&m, &base);
+        let room_w = (r.width() - 2.0 * FIT_MARGIN).max(f32::EPSILON);
+        let room_h = (r.height() - 2.0 * FIT_MARGIN).max(f32::EPSILON);
+        let scale_at = |rotation: f32| {
+            let (w, h) = envelope_size(&env, rotation);
+            (room_w / w).min(room_h / h)
         };
-        let corners: Vec<f32> = [
-            r.left_top(),
-            r.right_top(),
-            r.left_bottom(),
-            r.right_bottom(),
-        ]
-        .into_iter()
-        .map(|p| g.polar(p).1)
-        .collect();
-        let want = corners
-            .iter()
-            .map(|&c| signed(c))
-            .min_by(|a, b| a.abs().total_cmp(&b.abs()))
-            .unwrap();
-        assert!((rot - want).abs() < 1e-3, "{rot} vs {want}");
-        let target = (mid + rot).rem_euclid(TAU);
-        assert!(corners.iter().any(|&c| {
-            ((target - c + std::f32::consts::PI).rem_euclid(TAU) - std::f32::consts::PI).abs()
-                < 1e-3
-        }));
+        let best = scale_at(g.rotation);
+        for k in 0..FIT_ROTATION_STEPS {
+            let angle = k as f32 * TAU / FIT_ROTATION_STEPS as f32;
+            assert!(
+                best >= scale_at(angle) - 1e-4,
+                "rotation {} is worse than {}",
+                g.rotation,
+                angle
+            );
+        }
     }
 
     #[test]
@@ -2136,6 +2184,7 @@ mod tests {
             let geo = Geometry {
                 center,
                 bounds: vec![90.0, 260.0],
+                rotation: 0.0,
             };
             for v in lines {
                 let (r, ang) = geo.polar(v.pos);
@@ -2477,6 +2526,7 @@ mod tests {
         let g = Geometry {
             center: Pos2::ZERO,
             bounds: vec![100.0, 140.0],
+            rotation: 0.0,
         };
         let sector = (0.0, TAU, 100.0, 140.0);
         // A 120×10 box at 12 o'clock, tilted 0.3 rad: its corners and
@@ -2524,6 +2574,7 @@ mod tests {
             let geo = Geometry {
                 center: Pos2::new(300.0, 300.0),
                 bounds: vec![56.0, r0, r1],
+                rotation: 0.0,
             };
             // Centered in the ring, the corners of the line poke out.
             let mid = 0.0;
@@ -2571,6 +2622,7 @@ mod tests {
             let geo = Geometry {
                 center: Pos2::new(300.0, 300.0),
                 bounds: vec![56.0, 80.0, 124.0],
+                rotation: 0.0,
             };
             let rm = 102.0;
             let center = |(pos, galley, angle): (Pos2, Arc<egui::Galley>, f32)| {

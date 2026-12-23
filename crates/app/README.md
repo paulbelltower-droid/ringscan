@@ -199,13 +199,13 @@ Design decisions made during integration:
   arc's ring or else whole in the extension, and only shortened when
   neither has room for it. The File types and Age legends get a hatched
   "Unaccounted / reserved" row while such a wedge is on the chart.
-* **Fitting the chart.** The laid-out chart is rotated so the midpoint of
-  its longest (deepest, widest) arc points toward the nearest corner, then
-  scaled uniformly around its center until the painted content (center
-  disc, arcs and virtual-leaf extensions) just fits the rectangle. The
-  scale is based on that actual content, not the full circle, so a chart
-  with empty wedges can be larger than its inscribed circle and still keep
-  every segment inside the chart area. No individual segment is stretched.
+* **Fitting the chart.** The laid-out chart is rotated to the angle at
+  which its painted content (center disc, arcs and virtual-leaf extensions)
+  can be scaled largest inside the rectangle, then scaled uniformly and
+  shifted so that content is centered and just fills the rectangle. The
+  scale is based on the actual content, not the full circle, so a chart with
+  empty wedges can be larger than its inscribed circle and still keep every
+  segment inside the chart area. No individual segment is stretched.
 * **Scans in memory.** Leaving a scan (another drive, "This PC", a
   folder) keeps it, with its focus, back stack and selection, in a
   most-recently-used cache of 3 besides the current scan (`app/scans.rs`).

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-23
+
+### Changed
+
+- The chart is now centered and uses the free space in its rectangle more
+  fully: the view picks the rotation at which the painted content can be
+  scaled largest, then fits that content with translation. This removes the
+  unused margin at the bottom (and the other sides) while still keeping every
+  segment inside the chart area and without stretching any segment.
+
 ## [0.1.9] - 2026-12-23
 
 ### Fixed

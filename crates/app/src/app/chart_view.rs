@@ -73,7 +73,11 @@ impl App {
         }
         let model = Arc::clone(&self.model);
         let geo = Geometry::of(rect, &model);
-        let rotation = chart::fill_rotation(&model, rect);
+        let rotation = geo.rotation;
+        let transition_geos = self
+            .transition
+            .as_ref()
+            .map(|t| (Geometry::of(rect, &t.outer), Geometry::of(rect, &t.inner)));
 
         // Hit test (not while animating).
         let hit = if self.transition.is_none() {
@@ -100,18 +104,15 @@ impl App {
         // Arcs.
         self.drawn_serial = model.serial;
         if let Some(t) = &self.transition {
-            let geo_o = Geometry::of(rect, &t.outer);
-            let geo_i = Geometry::of(rect, &t.inner);
-            let mut arcs = t.draw_arcs(now, &geo_o, &geo_i, &pal);
-            let rot_o = chart::fill_rotation(&t.outer, rect);
-            let rot_i = chart::fill_rotation(&t.inner, rect);
-            chart::rotate_arcs(
-                &mut arcs,
-                chart::mix_rotation(rot_o, rot_i, t.progress(now)),
-            );
+            let (geo_o, geo_i) = transition_geos.as_ref().expect("transition geometry");
+            let mut arcs = t.draw_arcs(now, geo_o, geo_i, &pal);
+            let rot_o = geo_o.rotation;
+            let rot_i = geo_i.rotation;
+            let p = t.zoom(now);
+            chart::rotate_arcs(&mut arcs, chart::mix_rotation(rot_o, rot_i, p));
             // mesh_ms is the mesh build alone (the arc mapping is not timed).
             let started = Instant::now();
-            let (mesh, extra) = chart::build_mesh(&arcs, geo.center, 1.0);
+            let (mesh, extra) = chart::build_mesh(&arcs, geo_o.center.lerp(geo_i.center, p), 1.0);
             self.mesh_ms = started.elapsed().as_secs_f32() * 1000.0;
             self.frames.mesh_ms.push(self.mesh_ms);
             self.anim_vertices = mesh.vertices.len();
@@ -196,7 +197,19 @@ impl App {
             }
         }
 
-        // Center disc.
+        // Center disc. Its geometry follows the interpolated fit while a
+        // zoom runs, so the disc does not jump between two positions.
+        let center_geo = match (&self.transition, &transition_geos) {
+            (Some(t), Some((go, gi))) => {
+                let p = t.zoom(now);
+                Geometry {
+                    center: go.center.lerp(gi.center, p),
+                    bounds: vec![go.r0() + (gi.r0() - go.r0()) * p],
+                    rotation: chart::mix_rotation(go.rotation, gi.rotation, p),
+                }
+            }
+            _ => geo.clone(),
+        };
         let (center_model, alpha) = match &self.transition {
             Some(t) => {
                 let p = t.progress(now);
@@ -222,7 +235,7 @@ impl App {
         let center_hovered = hit == Some(Hit::Center);
         chart::paint_center(
             &painter,
-            &geo,
+            &center_geo,
             &pal,
             &c.name,
             &tr.size(c.size),
@@ -233,10 +246,10 @@ impl App {
         );
         if self.status.running {
             // Progress ring just inside the disc edge.
-            let r = geo.r0() - 5.0;
+            let r = center_geo.r0() - 5.0;
             let start = (time * 2.2) as f32;
             let pts: Vec<Pos2> = (0..=40)
-                .map(|k| geo.point(r, start + 1.4 * k as f32 / 40.0))
+                .map(|k| center_geo.point(r, start + 1.4 * k as f32 / 40.0))
                 .collect();
             painter.add(egui::Shape::line(pts, Stroke::new(2.5, pal.accent)));
             ctx.request_repaint_after(std::time::Duration::from_millis(33));
