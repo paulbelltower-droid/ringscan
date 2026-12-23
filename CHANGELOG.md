@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-23
+
+### Fixed
+
+- The chart no longer cuts segments off at the edges of its area. The view
+  is now fitted to everything it paints — the center disc, all arcs and the
+  virtual-leaf extensions — so every segment stays visible. The chart is
+  still rotated to point its longest ray toward the nearest corner, but it
+  is only enlarged until its actual content fits the rectangle; the
+  circumscribed zoom from 0.1.8 is gone.
+
 ## [0.1.8] - 2026-12-23
 
 ### Changed

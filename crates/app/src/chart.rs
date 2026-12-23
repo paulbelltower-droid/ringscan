@@ -83,13 +83,13 @@
 //!
 //! # Fitting the view
 //!
-//! The layout is made once, then the view is scaled uniformly so the outer
-//! ring passes through the chart rectangle's corners (the circle's radius is
-//! half the rectangle's diagonal). The view is also rotated so the midpoint
-//! of the longest (deepest, widest) arc points at the nearest corner. Arcs
-//! that leave the rectangle are clipped by the chart area. This uses the
-//! whole window while keeping every arc's proportions: no individual segment
-//! is stretched.
+//! The layout is made once, then the view is rotated so the midpoint of the
+//! longest (deepest, widest) arc points toward the nearest corner, and scaled
+//! uniformly around the center until the painted content (center disc, arcs
+//! and virtual-leaf extensions) just fits the rectangle. The scale is based
+//! on the actual content, not on the full circle, so a chart with empty
+//! wedges can grow larger than its inscribed circle; no segment leaves the
+//! chart area and no individual segment is stretched.
 
 use std::borrow::Cow;
 use std::cell::OnceCell;
@@ -108,6 +108,8 @@ use crate::theme::Pal;
 
 /// Rings the geometry always reserves room for.
 pub const MIN_GEOMETRY_RINGS: u8 = 5;
+/// Gap kept between the fitted chart content and the chart rectangle.
+const FIT_MARGIN: f32 = 2.0;
 /// Width ratio of consecutive rings.
 const RING_SHRINK: f32 = 0.93;
 /// Target length of one tessellation segment, in points.
@@ -134,19 +136,36 @@ impl Geometry {
     /// The geometry `model` is drawn with: room for its depth, and at
     /// least [`MIN_GEOMETRY_RINGS`] unless it was laid out for fewer rings
     /// (a small chart in Auto, or a fixed count below that), which then
-    /// get the whole radius. The whole chart is then scaled so its outer
-    /// circle passes through the corners of `rect` (see the module docs).
+    /// get the whole radius. It is then rotated and scaled so all painted
+    /// content fits inside `rect` (see the module docs).
     pub fn of(rect: Rect, model: &ChartModel) -> Geometry {
         let reserve = MIN_GEOMETRY_RINGS.min(model.key.params.max_depth);
         let mut geo = Self::exact(rect, model.depth().max(reserve));
-        // Fill the rectangle: the outer circle is its circumcircle, so the
-        // longest ray can reach a corner and the sides use the whole area.
-        let target = rect.size().length() * 0.5;
-        let have = geo.outer();
-        if have > 0.0 {
-            let zoom = target / have;
+        if model.arcs.is_empty() {
+            return geo;
+        }
+        // Fit every painted segment, not an imagined full circle: a chart
+        // whose shallow branches leave wedges empty can be larger than the
+        // inscribed circle, as long as no arc leaves the rectangle.
+        let rotation = fill_rotation(model, rect);
+        let Some(bounds) = content_bounds(model, &geo, rotation) else {
+            return geo;
+        };
+        let hw = (rect.width() * 0.5 - FIT_MARGIN).max(0.0);
+        let hh = (rect.height() * 0.5 - FIT_MARGIN).max(0.0);
+        let mut scale = f32::INFINITY;
+        let mut limit = |extent: f32, room: f32| {
+            if extent > 0.0 {
+                scale = scale.min(room / extent);
+            }
+        };
+        limit(geo.center.x - bounds.min.x, hw);
+        limit(bounds.max.x - geo.center.x, hw);
+        limit(geo.center.y - bounds.min.y, hh);
+        limit(bounds.max.y - geo.center.y, hh);
+        if scale.is_finite() && scale > 0.0 {
             for b in &mut geo.bounds {
-                *b *= zoom;
+                *b *= scale;
             }
         }
         geo
@@ -212,6 +231,62 @@ impl Geometry {
         let (s, c) = angle.sin_cos();
         Pos2::new(self.center.x + r * s, self.center.y - r * c)
     }
+}
+
+/// Axis-aligned bounds of everything the chart paints for `model` with
+/// `geo` and `rotation`: the center disc, all arcs and the virtual-leaf
+/// extensions. Used to fit the chart inside its rectangle without cutting
+/// any visible segment.
+pub fn content_bounds(model: &ChartModel, geo: &Geometry, rotation: f32) -> Option<Rect> {
+    let mut bounds: Option<Rect> = None;
+    let mut include = |p: Pos2| {
+        bounds = Some(match bounds {
+            None => Rect::from_min_max(p, p),
+            Some(r) => r.union(Rect::from_min_max(p, p)),
+        });
+    };
+    let mut sector = |a0: f32, a1: f32, r0: f32, r1: f32| {
+        let span = a1 - a0;
+        let mut include_angle = |angle: f32| {
+            include(geo.point(r0, angle));
+            include(geo.point(r1, angle));
+        };
+        include_angle(a0);
+        include_angle(a1);
+        // X and Y reach their extrema at the four cardinal directions; add
+        // each one that lies inside the sector.
+        for k in 0..4 {
+            let base = k as f32 * std::f32::consts::FRAC_PI_2;
+            let angle = a0 + (base - a0).rem_euclid(TAU);
+            if angle - a0 <= span + 1e-5 {
+                include_angle(angle);
+            }
+        }
+    };
+    for a in &model.arcs {
+        let d = i32::from(a.depth);
+        sector(
+            a.a0 + rotation,
+            a.a1 + rotation,
+            geo.bound(d - 1),
+            geo.bound(d),
+        );
+    }
+    for &i in &model.extended {
+        let a = &model.arcs[i as usize];
+        sector(
+            a.a0 + rotation,
+            a.a1 + rotation,
+            geo.bound(i32::from(a.depth)),
+            geo.outer(),
+        );
+    }
+    // The center disc is a full circle, so its square bounding box is
+    // included even where no arc reaches.
+    let r = geo.r0();
+    include(Pos2::new(geo.center.x - r, geo.center.y - r));
+    include(Pos2::new(geo.center.x + r, geo.center.y + r));
+    bounds
 }
 
 /// Rotation of the whole chart that puts the midpoint of its longest
@@ -1664,22 +1739,27 @@ mod tests {
     }
 
     #[test]
-    fn geometry_fills_the_rect_by_its_diagonal() {
+    fn geometry_fits_all_painted_content_inside_the_rect() {
         let r = rect(300.0, 220.0);
         let tree = synth::this_pc(7, 4_000);
         let m = ChartModel::build(&tree, key(0, tree.generation()), None, &NAMES);
         let g = Geometry::of(r, &m);
-        let half_diagonal = r.size().length() * 0.5;
-        assert!((g.outer() - half_diagonal).abs() < 1e-3);
-        // The outer circle passes through the rectangle's corners.
-        for corner in [
-            r.left_top(),
-            r.right_top(),
-            r.left_bottom(),
-            r.right_bottom(),
-        ] {
-            assert!((g.polar(corner).0 - half_diagonal).abs() < 1e-3);
-        }
+        let rotation = fill_rotation(&m, r);
+        let content = content_bounds(&m, &g, rotation).unwrap();
+        // Everything painted stays inside the fit rectangle, and at least
+        // one side is tight (the chart uses all the room it can).
+        let fit = r.shrink(FIT_MARGIN);
+        assert!(content.min.x >= fit.min.x - 1e-3);
+        assert!(content.max.x <= fit.max.x + 1e-3);
+        assert!(content.min.y >= fit.min.y - 1e-3);
+        assert!(content.max.y <= fit.max.y + 1e-3);
+        let tight = |a: f32, b: f32| (a - b).abs() < 1e-3;
+        assert!(
+            tight(content.min.x, fit.min.x)
+                || tight(content.max.x, fit.max.x)
+                || tight(content.min.y, fit.min.y)
+                || tight(content.max.y, fit.max.y)
+        );
     }
 
     #[test]
@@ -1985,11 +2065,15 @@ mod tests {
         k.params.max_depth = 12;
         let deep = ChartModel::build(&tree, k, None, &NAMES);
         let base = Geometry::new(r, deep.depth());
-        let zoom = (r.size().length() * 0.5) / base.outer();
         let have = Geometry::of(r, &deep);
         assert_eq!(have.bounds.len(), base.bounds.len());
+        let scale = have.outer() / base.outer();
         for (got, want) in have.bounds.iter().zip(&base.bounds) {
-            assert!((got - want * zoom).abs() < 1e-4, "{got} vs {}", want * zoom);
+            assert!(
+                (got - want * scale).abs() < 1e-4,
+                "{got} vs {}",
+                want * scale
+            );
         }
         assert!(have.bounds.len() > usize::from(MIN_GEOMETRY_RINGS));
     }
