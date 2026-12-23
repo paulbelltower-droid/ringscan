@@ -160,6 +160,7 @@ impl App {
     pub(super) fn probe_points(&self) -> Vec<(&'static str, Pos2)> {
         let m = &self.model;
         let geo = Geometry::of(self.chart_rect, m);
+        let rotation = crate::chart::fill_rotation(m, self.chart_rect);
         let point_of = |pred: &dyn Fn(&crate::model::ArcInfo) -> bool| -> Option<Pos2> {
             m.arcs
                 .iter()
@@ -170,7 +171,7 @@ impl App {
                 })
                 .map(|a| {
                     let d = i32::from(a.depth);
-                    geo.point((geo.bound(d - 1) + geo.bound(d)) * 0.5, a.mid())
+                    geo.point((geo.bound(d - 1) + geo.bound(d)) * 0.5, a.mid() + rotation)
                 })
         };
         let mut out = vec![
@@ -190,7 +191,12 @@ impl App {
                     .iter()
                     .map(|&i| &m.arcs[i as usize])
                     .max_by(|x, y| x.span().total_cmp(&y.span()))
-                    .map(|a| geo.point((geo.bound(i32::from(a.depth)) + outer) * 0.5, a.mid()))
+                    .map(|a| {
+                        geo.point(
+                            (geo.bound(i32::from(a.depth)) + outer) * 0.5,
+                            a.mid() + rotation,
+                        )
+                    })
             }),
         ];
         if let Some(c) = &self.confirm {

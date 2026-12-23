@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-23
+
+### Changed
+
+- The chart is now enlarged uniformly to fill its rectangular area: the
+  outer circle passes through the rectangle's corners, and the chart is
+  rotated so the midpoint of its longest ray points at the nearest corner.
+  Arcs that leave the rectangle are clipped by the chart area; no individual
+  segment is lengthened. The neutral circular backdrop from 0.1.7 is gone.
+
 ## [0.1.7] - 2026-12-23
 
 ### Changed

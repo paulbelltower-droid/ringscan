@@ -81,15 +81,15 @@
 //! lines are clipped analytically to the sector (inset like the fill), so
 //! the hairlines between neighbours stay clean.
 //!
-//! # Backdrop
+//! # Fitting the view
 //!
-//! Behind the arcs the chart paints a full circle from the center disc to
-//! the outer edge of the deepest ring. Leaves end at their own rings, so
-//! without it the chart would leave empty wedges above files and shallow
-//! branches even though it has the whole available circle. The backdrop is
-//! a neutral tint (not a data sector), so it fills those wedges without
-//! stretching any file or folder arc and without pretending to be more
-//! hierarchy.
+//! The layout is made once, then the view is scaled uniformly so the outer
+//! ring passes through the chart rectangle's corners (the circle's radius is
+//! half the rectangle's diagonal). The view is also rotated so the midpoint
+//! of the longest (deepest, widest) arc points at the nearest corner. Arcs
+//! that leave the rectangle are clipped by the chart area. This uses the
+//! whole window while keeping every arc's proportions: no individual segment
+//! is stretched.
 
 use std::borrow::Cow;
 use std::cell::OnceCell;
@@ -134,10 +134,22 @@ impl Geometry {
     /// The geometry `model` is drawn with: room for its depth, and at
     /// least [`MIN_GEOMETRY_RINGS`] unless it was laid out for fewer rings
     /// (a small chart in Auto, or a fixed count below that), which then
-    /// get the whole radius.
+    /// get the whole radius. The whole chart is then scaled so its outer
+    /// circle passes through the corners of `rect` (see the module docs).
     pub fn of(rect: Rect, model: &ChartModel) -> Geometry {
         let reserve = MIN_GEOMETRY_RINGS.min(model.key.params.max_depth);
-        Self::exact(rect, model.depth().max(reserve))
+        let mut geo = Self::exact(rect, model.depth().max(reserve));
+        // Fill the rectangle: the outer circle is its circumcircle, so the
+        // longest ray can reach a corner and the sides use the whole area.
+        let target = rect.size().length() * 0.5;
+        let have = geo.outer();
+        if have > 0.0 {
+            let zoom = target / have;
+            for b in &mut geo.bounds {
+                *b *= zoom;
+            }
+        }
+        geo
     }
 
     /// Room for exactly `rings` rings (at least one).
@@ -202,16 +214,50 @@ impl Geometry {
     }
 }
 
-/// The neutral fill behind the chart's arcs. Deliberately close to the
-/// content background so it reads as a chart backdrop, not as another arc.
-pub fn backdrop_color(pal: &Pal) -> Color32 {
-    colors::mix(pal.bg, pal.text, 0.05)
-}
-
-/// Paints the full circular backdrop behind the chart's arcs.
-pub fn paint_backdrop(painter: &egui::Painter, geo: &Geometry, pal: &Pal) {
-    painter.circle_filled(geo.center, geo.outer(), backdrop_color(pal));
-    painter.circle_stroke(geo.center, geo.outer(), Stroke::new(1.0, pal.border));
+/// Rotation of the whole chart that puts the midpoint of its longest
+/// (deepest, widest) arc at a corner of `rect`. The corner closest to the
+/// arc's current direction is chosen, so the chart turns as little as
+/// possible. All arcs are rotated by the same angle, so their order and
+/// relative positions stay.
+pub fn fill_rotation(model: &ChartModel, rect: Rect) -> f32 {
+    if rect.width() <= 0.0 || rect.height() <= 0.0 {
+        return 0.0;
+    }
+    let longest = model
+        .arcs
+        .iter()
+        .filter(|a| a.depth == model.depth() && !a.is_rest())
+        .max_by(|x, y| x.span().total_cmp(&y.span()))
+        .or_else(|| {
+            model
+                .arcs
+                .iter()
+                .filter(|a| a.depth == model.depth())
+                .max_by(|x, y| x.span().total_cmp(&y.span()))
+        });
+    let Some(longest) = longest else {
+        return 0.0;
+    };
+    // The corners are the farthest points from the center (half the
+    // diagonal), so the longest ray can only stay in a rectangle when it
+    // points at one of them. Angles are clockwise from 12 o'clock.
+    let (hw, hh) = (rect.width() * 0.5, rect.height() * 0.5);
+    let corners = [
+        (-hw).atan2(hh),  // top-left
+        hw.atan2(hh),     // top-right
+        hw.atan2(-hh),    // bottom-right
+        (-hw).atan2(-hh), // bottom-left
+    ];
+    let shortest = |from: f32, to: f32| {
+        let d = (to - from).rem_euclid(TAU);
+        if d > std::f32::consts::PI { d - TAU } else { d }
+    };
+    let mid = longest.mid();
+    corners
+        .into_iter()
+        .map(|corner| shortest(mid, corner))
+        .min_by(|a, b| a.abs().total_cmp(&b.abs()).then_with(|| a.total_cmp(b)))
+        .unwrap_or(0.0)
 }
 
 /// Range of the automatic ring count ([`auto_rings`]): from the fewest
@@ -636,10 +682,36 @@ pub fn static_arcs(model: &ChartModel, geo: &Geometry, pal: &Pal) -> Vec<DrawArc
 }
 
 /// The mesh of a model at rest: its arcs plus their extensions.
-pub fn static_mesh(model: &ChartModel, geo: &Geometry, pal: &Pal) -> (Mesh, Vec<Shape>) {
+pub fn static_mesh(
+    model: &ChartModel,
+    geo: &Geometry,
+    pal: &Pal,
+    rotation: f32,
+) -> (Mesh, Vec<Shape>) {
     let mut arcs = static_arcs(model, geo, pal);
     arcs.extend(static_extensions(model, geo, pal));
+    rotate_arcs(&mut arcs, rotation);
     build_mesh(&arcs, geo.center, 1.0)
+}
+
+/// Turns screen arcs by `rotation` around the chart center. Angles are
+/// passed to `tessellate` as they are; wrapping is not needed because
+/// sine and cosine are periodic.
+pub fn rotate_arcs(arcs: &mut [DrawArc], rotation: f32) {
+    if rotation != 0.0 {
+        for a in arcs {
+            a.a0 += rotation;
+            a.a1 += rotation;
+        }
+    }
+}
+
+/// Interpolates two view rotations along the shortest way around the
+/// circle, so a zoom does not spin the chart the long way.
+pub fn mix_rotation(from: f32, to: f32, t: f32) -> f32 {
+    let d = (to - from).rem_euclid(TAU);
+    let d = if d > std::f32::consts::PI { d - TAU } else { d };
+    from + d * t.clamp(0.0, 1.0)
 }
 
 /// A running zoom animation between an outer model (ancestor focus) and an
@@ -1050,6 +1122,7 @@ pub fn layout_labels(
     geo: &Geometry,
     (bg, dark): (Color32, bool),
     max_labels: usize,
+    rotation: f32,
 ) -> Vec<Label> {
     let mut cands: Vec<usize> = model
         .arcs
@@ -1075,16 +1148,17 @@ pub fn layout_labels(
         let size = if a.depth <= 1 { 12.5 } else { 11.5 };
         let font = FontId::proportional(size);
         let name = a.label.as_deref().unwrap_or("");
+        let (a0, a1) = (a.a0 + rotation, a.a1 + rotation);
         // Its own ring, then the extension above it (if any). Translucent
         // fills (free space) are read against the background.
         let shown = colors::over(arc_color(a, bg), bg);
-        let mut slots = vec![((a.a0, a.a1, geo.bound(d - 1), geo.bound(d)), shown)];
+        let mut slots = vec![((a0, a1, geo.bound(d - 1), geo.bound(d)), shown)];
         if model.extended.contains(&(i as u32)) {
             let ext = colors::over(extension_style(a, bg, dark).0, bg);
-            slots.push(((a.a0, a.a1, geo.bound(d), outer), ext));
+            slots.push(((a0, a1, geo.bound(d), outer), ext));
         }
-        if let Some((pos, galley, angle)) =
-            place_label_in(painter, geo, (name, &font), &slots, a.mid())
+        let mid = (a.mid() + rotation).rem_euclid(TAU);
+        if let Some((pos, galley, angle)) = place_label_in(painter, geo, (name, &font), &slots, mid)
         {
             out.push(Label { pos, galley, angle });
         }
@@ -1234,9 +1308,11 @@ pub fn highlight_shapes(
     pal: &Pal,
     strong: bool,
     ext: Option<f32>,
+    rotation: f32,
 ) -> Vec<Shape> {
     let d = i32::from(a.depth);
     let (r0, r1) = (geo.bound(d - 1), geo.bound(d));
+    let (a0, a1) = (a.a0 + rotation, a.a1 + rotation);
     let mut mesh = Mesh::default();
     let lighter = if pal.dark {
         colors::mix(a.color, Color32::WHITE, 0.22)
@@ -1251,8 +1327,8 @@ pub fn highlight_shapes(
         &mut mesh,
         geo.center,
         &DrawArc {
-            a0: a.a0,
-            a1: a.a1,
+            a0,
+            a1,
             r0,
             r1,
             color: fill,
@@ -1266,8 +1342,8 @@ pub fn highlight_shapes(
             &mut mesh,
             geo.center,
             &DrawArc {
-                a0: a.a0,
-                a1: a.a1,
+                a0,
+                a1,
                 r0: r1,
                 r1: e,
                 color: pal.text.gamma_multiply(if pal.dark { 0.07 } else { 0.05 }),
@@ -1278,7 +1354,7 @@ pub fn highlight_shapes(
     }
     let stroke_color = if strong { pal.accent } else { pal.text };
     let width = if strong { 2.0 } else { 1.25 };
-    let pts = outline_points(geo.center, a.a0, a.a1, r0 + 0.5, ext.unwrap_or(r1) - 0.5);
+    let pts = outline_points(geo.center, a0, a1, r0 + 0.5, ext.unwrap_or(r1) - 0.5);
     vec![
         Shape::mesh(mesh),
         Shape::closed_line(pts, Stroke::new(width, stroke_color)),
@@ -1588,6 +1664,65 @@ mod tests {
     }
 
     #[test]
+    fn geometry_fills_the_rect_by_its_diagonal() {
+        let r = rect(300.0, 220.0);
+        let tree = synth::this_pc(7, 4_000);
+        let m = ChartModel::build(&tree, key(0, tree.generation()), None, &NAMES);
+        let g = Geometry::of(r, &m);
+        let half_diagonal = r.size().length() * 0.5;
+        assert!((g.outer() - half_diagonal).abs() < 1e-3);
+        // The outer circle passes through the rectangle's corners.
+        for corner in [
+            r.left_top(),
+            r.right_top(),
+            r.left_bottom(),
+            r.right_bottom(),
+        ] {
+            assert!((g.polar(corner).0 - half_diagonal).abs() < 1e-3);
+        }
+    }
+
+    #[test]
+    fn longest_ray_is_rotated_to_the_nearest_corner() {
+        let r = rect(300.0, 220.0);
+        let tree = synth::this_pc(7, 4_000);
+        let m = ChartModel::build(&tree, key(0, tree.generation()), None, &NAMES);
+        let longest = m
+            .arcs
+            .iter()
+            .filter(|a| a.depth == m.depth() && !a.is_rest())
+            .max_by(|x, y| x.span().total_cmp(&y.span()))
+            .unwrap();
+        let rot = fill_rotation(&m, r);
+        let g = Geometry::of(r, &m);
+        let mid = longest.mid();
+        let signed = |to: f32| {
+            let d = (to - mid).rem_euclid(TAU);
+            if d > std::f32::consts::PI { d - TAU } else { d }
+        };
+        let corners: Vec<f32> = [
+            r.left_top(),
+            r.right_top(),
+            r.left_bottom(),
+            r.right_bottom(),
+        ]
+        .into_iter()
+        .map(|p| g.polar(p).1)
+        .collect();
+        let want = corners
+            .iter()
+            .map(|&c| signed(c))
+            .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+            .unwrap();
+        assert!((rot - want).abs() < 1e-3, "{rot} vs {want}");
+        let target = (mid + rot).rem_euclid(TAU);
+        assert!(corners.iter().any(|&c| {
+            ((target - c + std::f32::consts::PI).rem_euclid(TAU) - std::f32::consts::PI).abs()
+                < 1e-3
+        }));
+    }
+
+    #[test]
     fn tessellation_counts() {
         let mut mesh = Mesh::default();
         let arc = DrawArc {
@@ -1849,8 +1984,14 @@ mod tests {
         let mut k = key(0, tree.generation());
         k.params.max_depth = 12;
         let deep = ChartModel::build(&tree, k, None, &NAMES);
-        assert_eq!(Geometry::of(r, &deep), Geometry::new(r, deep.depth()));
-        assert!(Geometry::of(r, &deep).bounds.len() > usize::from(MIN_GEOMETRY_RINGS));
+        let base = Geometry::new(r, deep.depth());
+        let zoom = (r.size().length() * 0.5) / base.outer();
+        let have = Geometry::of(r, &deep);
+        assert_eq!(have.bounds.len(), base.bounds.len());
+        for (got, want) in have.bounds.iter().zip(&base.bounds) {
+            assert!((got - want * zoom).abs() < 1e-4, "{got} vs {}", want * zoom);
+        }
+        assert!(have.bounds.len() > usize::from(MIN_GEOMETRY_RINGS));
     }
 
     #[test]

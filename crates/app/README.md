@@ -199,10 +199,13 @@ Design decisions made during integration:
   arc's ring or else whole in the extension, and only shortened when
   neither has room for it. The File types and Age legends get a hatched
   "Unaccounted / reserved" row while such a wedge is on the chart.
-* **Chart backdrop.** A full circular backdrop in a neutral tint is painted
-  behind all arcs. It fills the empty wedges above leaves that end at their
-  own ring, so the chart uses its whole circle without stretching files or
-  folders; the backdrop is not a data sector.
+* **Fitting the chart.** The laid-out chart is scaled uniformly so its outer
+  circle passes through the corners of the chart rectangle (radius = half
+  the rectangle's diagonal), then rotated so the midpoint of its longest
+  (deepest, widest) arc points at the nearest corner. Arcs that pass outside
+  the rectangle are clipped by the chart area. This fills the available
+  window as far as a circular chart can without lengthening individual
+  segments; the center disc scales with the rest.
 * **Scans in memory.** Leaving a scan (another drive, "This PC", a
   folder) keeps it, with its focus, back stack and selection, in a
   most-recently-used cache of 3 besides the current scan (`app/scans.rs`).

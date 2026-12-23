@@ -25,6 +25,7 @@ pub(super) struct MeshCache {
     pub(super) serial: u64,
     pub(super) geo: Geometry,
     pub(super) dark: bool,
+    pub(super) rotation: f32,
     pub(super) mesh: Arc<egui::Mesh>,
     pub(super) extra: Vec<egui::Shape>,
 }
@@ -72,7 +73,7 @@ impl App {
         }
         let model = Arc::clone(&self.model);
         let geo = Geometry::of(rect, &model);
-        chart::paint_backdrop(&painter, &geo, &pal);
+        let rotation = chart::fill_rotation(&model, rect);
 
         // Hit test (not while animating).
         let hit = if self.transition.is_none() {
@@ -81,7 +82,7 @@ impl App {
                 match geo.ring_at(r)? {
                     0 => (model.center.display > 0 || model.center.is_root).then_some(Hit::Center),
                     // Extensions of virtual leaves answer for their arc.
-                    d => model.hit_any(ang, d).map(Hit::Arc),
+                    d => model.hit_any(ang - rotation, d).map(Hit::Arc),
                 }
             })
         } else {
@@ -101,7 +102,13 @@ impl App {
         if let Some(t) = &self.transition {
             let geo_o = Geometry::of(rect, &t.outer);
             let geo_i = Geometry::of(rect, &t.inner);
-            let arcs = t.draw_arcs(now, &geo_o, &geo_i, &pal);
+            let mut arcs = t.draw_arcs(now, &geo_o, &geo_i, &pal);
+            let rot_o = chart::fill_rotation(&t.outer, rect);
+            let rot_i = chart::fill_rotation(&t.inner, rect);
+            chart::rotate_arcs(
+                &mut arcs,
+                chart::mix_rotation(rot_o, rot_i, t.progress(now)),
+            );
             // mesh_ms is the mesh build alone (the arc mapping is not timed).
             let started = Instant::now();
             let (mesh, extra) = chart::build_mesh(&arcs, geo.center, 1.0);
@@ -113,19 +120,19 @@ impl App {
             ctx.request_repaint();
         } else {
             let dark = pal.dark;
-            let fresh = self
-                .mesh
-                .as_ref()
-                .is_some_and(|c| c.serial == model.serial && c.geo == geo && c.dark == dark);
+            let fresh = self.mesh.as_ref().is_some_and(|c| {
+                c.serial == model.serial && c.geo == geo && c.dark == dark && c.rotation == rotation
+            });
             if !fresh {
                 let started = Instant::now();
-                let (mesh, extra) = chart::static_mesh(&model, &geo, &pal);
+                let (mesh, extra) = chart::static_mesh(&model, &geo, &pal, rotation);
                 self.mesh_ms = started.elapsed().as_secs_f32() * 1000.0;
                 self.frames.mesh_ms.push(self.mesh_ms);
                 self.mesh = Some(MeshCache {
                     serial: model.serial,
                     geo: geo.clone(),
                     dark,
+                    rotation,
                     mesh: Arc::new(mesh),
                     extra,
                 });
@@ -140,8 +147,8 @@ impl App {
                     let d = i32::from(a.depth);
                     let pts = chart::outline_points(
                         geo.center,
-                        a.a0,
-                        a.a1,
+                        a.a0 + rotation,
+                        a.a1 + rotation,
                         geo.bound(d - 1) + 0.5,
                         geo.bound(d) - 0.5,
                     );
@@ -158,6 +165,7 @@ impl App {
                     &pal,
                     true,
                     ext(i),
+                    rotation,
                 ));
             }
             let hover_idx = match hit {
@@ -173,12 +181,14 @@ impl App {
                     &pal,
                     false,
                     ext(i),
+                    rotation,
                 ));
             }
             // Labels fade in after a zoom.
             let since = (now - self.transition_end).max(0.0);
             let alpha = (since / 0.18).clamp(0.0, 1.0) as f32;
-            let labels = chart::layout_labels(&painter, &model, &geo, (pal.bg, pal.dark), 240);
+            let labels =
+                chart::layout_labels(&painter, &model, &geo, (pal.bg, pal.dark), 240, rotation);
             self.label_count = labels.len();
             painter.extend(chart::label_shapes(&labels, alpha));
             if alpha < 1.0 {
