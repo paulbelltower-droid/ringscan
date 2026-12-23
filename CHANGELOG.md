@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-23
+
+### Changed
+
+- The chart now fills its whole circular plotting area. A neutral circular
+  backdrop sits behind the arcs, so empty wedges above files and shallow
+  branches no longer leave the chart looking under-filled. Files, folders
+  and "smaller items" groups keep their own single sectors; nothing is
+  stretched to the rim.
+
 ## [0.1.6] - 2026-12-22
 
 ### Fixed

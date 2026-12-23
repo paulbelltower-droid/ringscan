@@ -80,6 +80,16 @@
 //! between the two charts' outer edges like every ring boundary. Hatch
 //! lines are clipped analytically to the sector (inset like the fill), so
 //! the hairlines between neighbours stay clean.
+//!
+//! # Backdrop
+//!
+//! Behind the arcs the chart paints a full circle from the center disc to
+//! the outer edge of the deepest ring. Leaves end at their own rings, so
+//! without it the chart would leave empty wedges above files and shallow
+//! branches even though it has the whole available circle. The backdrop is
+//! a neutral tint (not a data sector), so it fills those wedges without
+//! stretching any file or folder arc and without pretending to be more
+//! hierarchy.
 
 use std::borrow::Cow;
 use std::cell::OnceCell;
@@ -190,6 +200,18 @@ impl Geometry {
         let (s, c) = angle.sin_cos();
         Pos2::new(self.center.x + r * s, self.center.y - r * c)
     }
+}
+
+/// The neutral fill behind the chart's arcs. Deliberately close to the
+/// content background so it reads as a chart backdrop, not as another arc.
+pub fn backdrop_color(pal: &Pal) -> Color32 {
+    colors::mix(pal.bg, pal.text, 0.05)
+}
+
+/// Paints the full circular backdrop behind the chart's arcs.
+pub fn paint_backdrop(painter: &egui::Painter, geo: &Geometry, pal: &Pal) {
+    painter.circle_filled(geo.center, geo.outer(), backdrop_color(pal));
+    painter.circle_stroke(geo.center, geo.outer(), Stroke::new(1.0, pal.border));
 }
 
 /// Range of the automatic ring count ([`auto_rings`]): from the fewest

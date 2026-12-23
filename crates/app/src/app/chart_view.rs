@@ -72,6 +72,7 @@ impl App {
         }
         let model = Arc::clone(&self.model);
         let geo = Geometry::of(rect, &model);
+        chart::paint_backdrop(&painter, &geo, &pal);
 
         // Hit test (not while animating).
         let hit = if self.transition.is_none() {
